@@ -1,0 +1,297 @@
+import type {
+  ComputedMonth,
+  DebtItem,
+  Expense,
+  FinanceState,
+  KeywordRule,
+  MonthData,
+  RecurringItem,
+} from '../types/finance';
+import { normalizeKey } from './normalizer';
+
+export function makeMonthKey(year: number, month: number): string {
+  return `${year}-${String(month).padStart(2, '0')}`;
+}
+
+export function createEmptyMonth(year: number, month: number): MonthData {
+  return {
+    monthKey: makeMonthKey(year, month),
+    year,
+    month,
+    bustaPaga: 0,
+    paghetta: 0,
+    altreEntrate: [],
+    uscite: [],
+    ricorrentiGenerati: false,
+  };
+}
+
+export function matchCategory(descrizione: string, rules: KeywordRule[]): string {
+  if (!descrizione || !descrizione.trim()) return 'Altro';
+  const low = descrizione.toLowerCase();
+  for (const rule of rules) {
+    if (rule.keyword && low.includes(rule.keyword.toLowerCase())) {
+      return rule.categoria;
+    }
+  }
+  return 'Altro';
+}
+
+export function getEffectiveCategory(expense: Expense, rules: KeywordRule[]): string {
+  if (expense.catManuale && expense.catManuale.trim()) {
+    return expense.catManuale.trim();
+  }
+  if (expense.isInvestimento) {
+    return 'Investimenti';
+  }
+  return matchCategory(expense.descrizione, rules);
+}
+
+export function isInvestmentExpense(expense: Expense, rules: KeywordRule[]): boolean {
+  return expense.isInvestimento || getEffectiveCategory(expense, rules) === 'Investimenti';
+}
+
+export function computeUnpaidDebtsTotal(debts: DebtItem[]): number {
+  return debts
+    .filter((d) => d.stato !== 'Saldato')
+    .reduce((sum, d) => sum + d.importo, 0);
+}
+
+export function computeTimeline(state: FinanceState): {
+  orderedMonths: ComputedMonth[];
+  byKey: Record<string, ComputedMonth>;
+  unpaidDebtsTotal: number;
+  yearsAvailable: number[];
+} {
+  const unpaidDebtsTotal = computeUnpaidDebtsTotal(state.debts);
+  const tassoAnnuo = state.settings.tassoAnnuoPercent / 100;
+  const sortedKeys = Object.keys(state.months).sort();
+
+  const yearsSet = new Set<number>([state.settings.annoLavoro]);
+  for (const k of sortedKeys) {
+    yearsSet.add(state.months[k].year);
+  }
+
+  let runningSaldo = state.settings.saldoInizialePrimoMese;
+  let runningInvested = 0;
+
+  const orderedMonths: ComputedMonth[] = [];
+  const byKey: Record<string, ComputedMonth> = {};
+
+  for (const key of sortedKeys) {
+    const m = state.months[key];
+    const entrateAltre = m.altreEntrate.reduce((acc, item) => acc + item.importo, 0);
+    const entrateTotali = m.bustaPaga + m.paghetta + entrateAltre;
+    const saldoIniziale = runningSaldo;
+    const disponibilita = saldoIniziale + entrateTotali;
+
+    let usciteNette = 0;
+    let usciteOrdinarie = 0;
+    let usciteImprevisti = 0;
+    let usciteRicorrenti = 0;
+    let investimentiMese = 0;
+    const byCategory: Record<string, number> = {};
+
+    for (const u of m.uscite) {
+      usciteNette += u.importo;
+      if (u.tipologia === 'ORDINARIA') usciteOrdinarie += u.importo;
+      else if (u.tipologia === 'X') usciteImprevisti += u.importo;
+      else if (u.tipologia === 'SI') usciteRicorrenti += u.importo;
+
+      const cat = getEffectiveCategory(u, state.keywordRules);
+      byCategory[cat] = (byCategory[cat] ?? 0) + u.importo;
+
+      if (isInvestmentExpense(u, state.keywordRules)) {
+        investimentiMese += u.importo;
+      }
+    }
+
+    const saldoFinale = disponibilita - usciteNette;
+    runningSaldo = saldoFinale;
+    runningInvested += investimentiMese;
+
+    const rendimentoTeoricoMensile = investimentiMese * (tassoAnnuo / 12);
+    const rendimentoTeoricoSuMontante = runningInvested * (tassoAnnuo / 12);
+    const patrimonioTotale = saldoFinale + runningInvested;
+    const liquiditaRealeNetta = saldoFinale - unpaidDebtsTotal;
+
+    const computed: ComputedMonth = {
+      monthKey: key,
+      year: m.year,
+      month: m.month,
+      bustaPaga: m.bustaPaga,
+      paghetta: m.paghetta,
+      entrateAltre,
+      entrateTotali,
+      saldoIniziale,
+      disponibilita,
+      usciteNette,
+      usciteOrdinarie,
+      usciteImprevisti,
+      usciteRicorrenti,
+      investimentiMese,
+      investimentiCumulati: runningInvested,
+      rendimentoTeoricoMensile,
+      rendimentoTeoricoSuMontante,
+      saldoFinale,
+      patrimonioTotale,
+      liquiditaRealeNetta,
+      byCategory,
+    };
+
+    orderedMonths.push(computed);
+    byKey[key] = computed;
+  }
+
+  return {
+    orderedMonths,
+    byKey,
+    unpaidDebtsTotal,
+    yearsAvailable: Array.from(yearsSet).sort((a, b) => a - b),
+  };
+}
+
+export function getMissingRecurringForMonth(
+  monthData: MonthData,
+  recurring: RecurringItem[]
+): RecurringItem[] {
+  const existingIds = new Set(
+    monthData.uscite
+      .filter((u) => u.tipologia === 'SI' && u.recurringId)
+      .map((u) => u.recurringId as string)
+  );
+  const existingKeys = new Set(
+    monthData.uscite
+      .filter((u) => u.tipologia === 'SI' && u.descrizione)
+      .map((u) => normalizeKey(u.descrizione))
+  );
+
+  return recurring.filter((rec) => {
+    if (!rec.attiva) return false;
+    if (existingIds.has(rec.id)) return false;
+    if (existingKeys.has(normalizeKey(rec.descrizione))) return false;
+    return true;
+  });
+}
+
+export function generateMissingRecurringForMonth(
+  monthData: MonthData,
+  recurring: RecurringItem[]
+): { updatedMonth: MonthData; addedCount: number } {
+  const missing = getMissingRecurringForMonth(monthData, recurring);
+  if (missing.length === 0) {
+    return {
+      updatedMonth: { ...monthData, ricorrentiGenerati: true },
+      addedCount: 0,
+    };
+  }
+
+  const daysInMonth = new Date(monthData.year, monthData.month, 0).getDate();
+  const newExpenses: Expense[] = missing.map((rec, idx) => {
+    const clampedDay = Math.max(1, Math.min(daysInMonth, Math.round(rec.giornoTipico || 1)));
+    const dateStr = `${monthData.year}-${String(monthData.month).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+    const isInv = rec.categoria === 'Investimenti';
+    return {
+      id: `exp-rec-${monthData.monthKey}-${rec.id}-${Date.now()}-${idx}`,
+      data: dateStr,
+      descrizione: rec.descrizione,
+      importo: rec.importo,
+      tipologia: 'SI',
+      catManuale: rec.categoria || null,
+      isInvestimento: isInv,
+      recurringId: rec.id,
+    };
+  });
+
+  return {
+    updatedMonth: {
+      ...monthData,
+      uscite: [...monthData.uscite, ...newExpenses],
+      ricorrentiGenerati: true,
+    },
+    addedCount: newExpenses.length,
+  };
+}
+
+export function suggestKeywordFromDescription(descrizione: string): string {
+  const cleaned = descrizione.trim().toLowerCase();
+  if (!cleaned) return '';
+  const words = cleaned.split(/\s+/).filter((w) => w.length >= 3);
+  if (words.length === 0) return cleaned;
+  return words[0];
+}
+
+export function computeAnnualCompoundEstimate(
+  principal: number,
+  tassoAnnuoPercent: number
+): number {
+  const r = tassoAnnuoPercent / 100;
+  return principal * (Math.pow(1 + r / 12, 12) - 1);
+}
+
+export function projectWealth(
+  currentPrincipal: number,
+  monthlyContribution: number,
+  tassoAnnuoPercent: number,
+  years: number
+): number {
+  const monthlyRate = tassoAnnuoPercent / 100 / 12;
+  const months = years * 12;
+  let total = currentPrincipal;
+  for (let i = 0; i < months; i++) {
+    total = (total + monthlyContribution) * (1 + monthlyRate);
+  }
+  return total;
+}
+
+export function exportMovementsToCsv(state: FinanceState, yearFilter?: number): string {
+  const header = ['Mese', 'Tipo Movimento', 'Data', 'Descrizione', 'Importo (€)', 'Tipologia', 'Categoria', 'Investimento'];
+  const rows: string[][] = [header];
+
+  const escapeCsv = (val: string) => {
+    if (/[";\n\r,]/.test(val)) {
+      return `"${val.replace(/"/g, '""')}"`;
+    }
+    return val;
+  };
+
+  for (const key of Object.keys(state.months).sort()) {
+    const m = state.months[key];
+    if (yearFilter && m.year !== yearFilter) continue;
+
+    if (m.bustaPaga !== 0) {
+      rows.push([key, 'ENTRATA', `${key}-01`, 'Busta paga', m.bustaPaga.toFixed(2), 'ENTRATA', 'Entrate', 'NO']);
+    }
+    if (m.paghetta !== 0) {
+      rows.push([key, 'ENTRATA', `${key}-01`, 'Paghetta', m.paghetta.toFixed(2), 'ENTRATA', 'Entrate', 'NO']);
+    }
+    for (const inc of m.altreEntrate) {
+      rows.push([
+        key,
+        'ENTRATA',
+        inc.data ?? 's/d',
+        inc.descrizione,
+        inc.importo.toFixed(2),
+        'EXTRA',
+        'Altre entrate',
+        'NO',
+      ]);
+    }
+    for (const exp of m.uscite) {
+      const cat = getEffectiveCategory(exp, state.keywordRules);
+      const isInv = isInvestmentExpense(exp, state.keywordRules) ? 'SI' : 'NO';
+      rows.push([
+        key,
+        'USCITA',
+        exp.data ?? 's/d',
+        exp.descrizione || 'Senza descrizione',
+        exp.importo.toFixed(2),
+        exp.tipologia,
+        cat,
+        isInv,
+      ]);
+    }
+  }
+
+  return '\uFEFF' + rows.map((r) => r.map(escapeCsv).join(';')).join('\r\n');
+}

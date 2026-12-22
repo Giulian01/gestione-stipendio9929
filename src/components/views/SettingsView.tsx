@@ -1,0 +1,616 @@
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  Download,
+  FileSpreadsheet,
+  Monitor,
+  Moon,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Sun,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { useFinance } from '../../context/FinanceContext';
+import { useColorScheme, type ColorSchemePreference } from '../../hooks/useColorScheme';
+import type { FinanceState } from '../../types/finance';
+import { parseExcelWorkbook } from '../../utils/excelParser';
+import { exportMovementsToCsv, matchCategory } from '../../utils/financeEngine';
+import { CategoryBadge } from '../ui/CategoryBadge';
+import { ModalDialog } from '../ui/ModalDialog';
+
+export const SettingsView: React.FC = () => {
+  const {
+    state,
+    updateSettings,
+    addCategory,
+    deleteCategory,
+    addKeywordRule,
+    deleteKeywordRule,
+    applyImportedState,
+    importJsonBackup,
+    resetToInitialSeed,
+  } = useFinance();
+
+  const { preference, setPreference, systemScheme } = useColorScheme();
+
+  // Keyword rule form & live tester
+  const [newKw, setNewKw] = useState('');
+  const [newKwCat, setNewKwCat] = useState(state.categories[0]?.nome ?? 'Altro');
+  const [kwFilter, setKwFilter] = useState('');
+  const [testDesc, setTestDesc] = useState('');
+
+  // New Category form
+  const [newCatName, setNewCatName] = useState('');
+  const [newCatDesc, setNewCatDesc] = useState('');
+  const [newCatColor, setNewCatColor] = useState('#6366f1');
+
+  // Import/Export state
+  const excelInputRef = useRef<HTMLInputElement>(null);
+  const jsonInputRef = useRef<HTMLInputElement>(null);
+  const [statusBanner, setStatusBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(
+    null
+  );
+  const [excelPreview, setExcelPreview] = useState<{
+    state: FinanceState;
+    summary: {
+      monthsCount: number;
+      expensesCount: number;
+      categoriesCount: number;
+      rulesCount: number;
+      recurringCount: number;
+      debtsCount: number;
+    };
+  } | null>(null);
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+
+  const testMatch = useMemo(
+    () => (testDesc.trim() ? matchCategory(testDesc, state.keywordRules) : null),
+    [testDesc, state.keywordRules]
+  );
+
+  const filteredRules = useMemo(() => {
+    const q = kwFilter.trim().toLowerCase();
+    if (!q) return state.keywordRules;
+    return state.keywordRules.filter(
+      (r) => r.keyword.toLowerCase().includes(q) || r.categoria.toLowerCase().includes(q)
+    );
+  }, [state.keywordRules, kwFilter]);
+
+  const handleExcelSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const parsed = parseExcelWorkbook(buf);
+      setExcelPreview(parsed);
+    } catch (err) {
+      setStatusBanner({
+        type: 'err',
+        text: `Errore durante la lettura del file Excel: ${
+          err instanceof Error ? err.message : 'formato non valido'
+        }`,
+      });
+    }
+  };
+
+  const handleExportJson = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `gestione-stipendio-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      importJsonBackup(text);
+      setStatusBanner({ type: 'ok', text: 'Backup JSON ripristinato correttamente.' });
+    } catch (err) {
+      setStatusBanner({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Errore nel file JSON.',
+      });
+    }
+  };
+
+  const handleExportCsv = () => {
+    const csv = exportMovementsToCsv(state);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `movimenti-stipendio-${state.settings.annoLavoro}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+        <h1 className="text-xl font-bold tracking-tight">Impostazioni &amp; Gestione Dati</h1>
+        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          Parametri del modello finanziario, tema, categorie, parole chiave ed import/export Excel &amp; JSON.
+        </p>
+
+        {statusBanner && (
+          <p
+            role="status"
+            className={`mt-3 rounded-xl px-3.5 py-2.5 text-xs font-medium ${
+              statusBanner.type === 'ok'
+                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+            }`}
+          >
+            {statusBanner.text}
+          </p>
+        )}
+      </section>
+
+      {/* Model Settings + Theme */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-base font-semibold">Parametri del Modello</h2>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="set-year" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                Anno di lavoro
+              </label>
+              <input
+                id="set-year"
+                type="number"
+                value={state.settings.annoLavoro}
+                onChange={(e) =>
+                  updateSettings({ annoLavoro: Math.round(Number(e.target.value)) || 2026 })
+                }
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold dark:border-slate-700 dark:bg-slate-950"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="set-rate" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                Tasso annuo teorico (%)
+              </label>
+              <input
+                id="set-rate"
+                type="number"
+                step="0.05"
+                value={state.settings.tassoAnnuoPercent}
+                onChange={(e) =>
+                  updateSettings({ tassoAnnuoPercent: Number(e.target.value) || 0 })
+                }
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-950"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="set-thresh" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                Soglia spese rilevanti (€)
+              </label>
+              <input
+                id="set-thresh"
+                type="number"
+                step="1"
+                value={state.settings.sogliaSpeseRilevanti}
+                onChange={(e) =>
+                  updateSettings({ sogliaSpeseRilevanti: Number(e.target.value) || 0 })
+                }
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-950"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="set-init" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                Saldo iniziale primo mese (€)
+              </label>
+              <input
+                id="set-init"
+                type="number"
+                step="0.01"
+                value={state.settings.saldoInizialePrimoMese}
+                onChange={(e) =>
+                  updateSettings({ saldoInizialePrimoMese: Number(e.target.value) || 0 })
+                }
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-950"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+            <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium">
+              <input
+                type="checkbox"
+                checked={state.settings.autoGeneraRicorrenti}
+                onChange={(e) => updateSettings({ autoGeneraRicorrenti: e.target.checked })}
+                className="rounded"
+              />
+              Genera automaticamente le spese ricorrenti (SI) all&apos;apertura di un nuovo mese
+            </label>
+            <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium">
+              <input
+                type="checkbox"
+                checked={state.settings.mostraLiquiditaNetta}
+                onChange={(e) => updateSettings({ mostraLiquiditaNetta: e.target.checked })}
+                className="rounded"
+              />
+              Mostra Liquidità Reale Netta (sottraendo i debiti non saldati) come valore principale
+            </label>
+          </div>
+        </div>
+
+        {/* Theme + Data Import/Export */}
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-base font-semibold">Aspetto &amp; Dati</h2>
+
+          <div>
+            <p className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+              Tema interfaccia
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  {
+                    id: 'system',
+                    label: `Sistema (${systemScheme === 'dark' ? 'Scuro' : 'Chiaro'})`,
+                    icon: Monitor,
+                  },
+                  { id: 'light', label: 'Chiaro', icon: Sun },
+                  { id: 'dark', label: 'Scuro', icon: Moon },
+                ] as Array<{
+                  id: ColorSchemePreference;
+                  label: string;
+                  icon: React.ComponentType<{ className?: string }>;
+                }>
+              ).map((opt) => {
+                const Icon = opt.icon;
+                const active = preference === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setPreference(opt.id)}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
+                      active
+                        ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-3 sm:grid-cols-2 dark:border-slate-800">
+            <input
+              ref={excelInputRef}
+              type="file"
+              accept=".xlsx,.xls"
+              onChange={handleExcelSelect}
+              className="hidden"
+            />
+            <input
+              ref={jsonInputRef}
+              type="file"
+              accept=".json"
+              onChange={handleImportJson}
+              className="hidden"
+            />
+
+            <button
+              type="button"
+              onClick={() => excelInputRef.current?.click()}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-500"
+            >
+              <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+              Importa Excel (.xlsx)
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Esporta CSV
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportJson}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Esporta Backup JSON
+            </button>
+
+            <button
+              type="button"
+              onClick={() => jsonInputRef.current?.click()}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+            >
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              Importa Backup JSON
+            </button>
+          </div>
+
+          <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setResetModalOpen(true)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 hover:underline dark:text-rose-400"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Ripristina dati originali Excel 2026
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Categories & Keyword Rules */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Categories */}
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-5 dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-base font-semibold">Categorie ({state.categories.length})</h2>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!newCatName.trim()) return;
+              addCategory({
+                nome: newCatName.trim(),
+                descrizione: newCatDesc.trim(),
+                colore: newCatColor,
+                icona: 'Tag',
+              });
+              setNewCatName('');
+              setNewCatDesc('');
+            }}
+            className="flex flex-wrap items-center gap-2"
+          >
+            <input
+              type="text"
+              placeholder="Nuova categoria"
+              value={newCatName}
+              onChange={(e) => setNewCatName(e.target.value)}
+              className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+            />
+            <input
+              type="color"
+              aria-label="Colore categoria"
+              value={newCatColor}
+              onChange={(e) => setNewCatColor(e.target.value)}
+              className="h-8 w-10 cursor-pointer rounded-lg border border-slate-200 bg-transparent p-0.5 dark:border-slate-700"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Aggiungi
+            </button>
+          </form>
+
+          <div className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
+            {state.categories.map((cat) => (
+              <div
+                key={cat.id}
+                className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2 dark:border-slate-800"
+              >
+                <div className="min-w-0">
+                  <CategoryBadge categoryName={cat.nome} categories={state.categories} />
+                  {cat.descrizione && (
+                    <p className="mt-1 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                      {cat.descrizione}
+                    </p>
+                  )}
+                </div>
+                {cat.nome !== 'Altro' && cat.nome !== 'Investimenti' && (
+                  <button
+                    type="button"
+                    onClick={() => deleteCategory(cat.id)}
+                    aria-label={`Elimina categoria ${cat.nome}`}
+                    className="rounded-lg p-1 text-slate-400 hover:bg-rose-500/15 hover:text-rose-500"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Keyword Rules */}
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold">
+                Regole Auto-Categorizzazione ({state.keywordRules.length})
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                La prima parola chiave trovata nel testo assegna automaticamente la categoria.
+              </p>
+            </div>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!newKw.trim()) return;
+              addKeywordRule(newKw, newKwCat);
+              setNewKw('');
+            }}
+            className="flex flex-wrap items-center gap-2"
+          >
+            <input
+              type="text"
+              placeholder="Parola chiave (es. esselunga)"
+              value={newKw}
+              onChange={(e) => setNewKw(e.target.value)}
+              className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950"
+            />
+            <select
+              aria-label="Categoria per nuova regola"
+              value={newKwCat}
+              onChange={(e) => setNewKwCat(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950"
+            >
+              {state.categories.map((c) => (
+                <option key={c.id} value={c.nome}>
+                  {c.nome}
+                </option>
+              ))}
+            </select>
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Aggiungi regola
+            </button>
+          </form>
+
+          {/* Live Test Box */}
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-2.5 text-xs dark:bg-slate-800/50">
+            <Sparkles className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+            <input
+              type="text"
+              placeholder="Testa descrizione (es. Biglietto treno padova)..."
+              value={testDesc}
+              onChange={(e) => setTestDesc(e.target.value)}
+              className="min-w-0 flex-1 bg-transparent outline-none"
+            />
+            {testMatch && (
+              <CategoryBadge categoryName={testMatch} categories={state.categories} />
+            )}
+          </div>
+
+          <input
+            type="search"
+            placeholder="Filtra parole chiave esistenti..."
+            value={kwFilter}
+            onChange={(e) => setKwFilter(e.target.value)}
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+          />
+
+          <div className="flex max-h-56 flex-wrap gap-1.5 overflow-y-auto pr-1">
+            {filteredRules.map((rule) => (
+              <span
+                key={rule.id}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
+              >
+                <span className="font-semibold">{rule.keyword}</span>
+                <span className="text-slate-400">→</span>
+                <span className="text-slate-600 dark:text-slate-300">{rule.categoria}</span>
+                <button
+                  type="button"
+                  onClick={() => deleteKeywordRule(rule.id)}
+                  aria-label={`Rimuovi regola ${rule.keyword}`}
+                  className="ml-0.5 text-slate-400 hover:text-rose-500"
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Excel Preview Modal */}
+      <ModalDialog
+        open={Boolean(excelPreview)}
+        onClose={() => setExcelPreview(null)}
+        title="Anteprima importazione Excel"
+        subtitle="Verifica i dati estratti dal file .xlsx prima di sostituire i dati correnti"
+      >
+        {excelPreview && (
+          <div className="space-y-4">
+            <ul className="grid grid-cols-2 gap-2 text-xs">
+              <li className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
+                Mesi trovati: <strong>{excelPreview.summary.monthsCount}</strong>
+              </li>
+              <li className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
+                Movimenti: <strong>{excelPreview.summary.expensesCount}</strong>
+              </li>
+              <li className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
+                Categorie: <strong>{excelPreview.summary.categoriesCount}</strong>
+              </li>
+              <li className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
+                Parole chiave: <strong>{excelPreview.summary.rulesCount}</strong>
+              </li>
+              <li className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
+                Ricorrenti (SI): <strong>{excelPreview.summary.recurringCount}</strong>
+              </li>
+              <li className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
+                Debiti: <strong>{excelPreview.summary.debtsCount}</strong>
+              </li>
+            </ul>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setExcelPreview(null)}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
+              >
+                Annulla
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  applyImportedState(excelPreview.state);
+                  setExcelPreview(null);
+                  setStatusBanner({
+                    type: 'ok',
+                    text: 'Workbook Excel importato con successo!',
+                  });
+                }}
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500"
+              >
+                Conferma importazione
+              </button>
+            </div>
+          </div>
+        )}
+      </ModalDialog>
+
+      {/* Reset Confirmation Modal */}
+      <ModalDialog
+        open={resetModalOpen}
+        onClose={() => setResetModalOpen(false)}
+        title="Ripristinare i dati originali 2026?"
+        subtitle="Tutte le modifiche locali non esportate verranno sostituite dai dati iniziali dell'Excel 2026."
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <button
+            type="button"
+            autoFocus
+            onClick={() => setResetModalOpen(false)}
+            className="rounded-xl border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
+          >
+            Annulla
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              resetToInitialSeed();
+              setResetModalOpen(false);
+              setStatusBanner({ type: 'ok', text: 'Dati iniziali 2026 ripristinati.' });
+            }}
+            className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500"
+          >
+            Ripristina dati
+          </button>
+        </div>
+      </ModalDialog>
+    </div>
+  );
+};
