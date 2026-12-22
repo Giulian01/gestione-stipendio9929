@@ -250,7 +250,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                   setImportoStr(val);
                 }
               }}
-              className="h-20 w-full min-w-0 bg-transparent text-6xl font-light tracking-[-0.045em] tabular-nums outline-none placeholder:text-slate-300 dark:placeholder:text-slate-700"
+              className="bare h-20 w-full min-w-0 bg-transparent text-6xl font-light tracking-[-0.045em] tabular-nums outline-none placeholder:text-slate-300 dark:placeholder:text-slate-700"
             />
             <span className="text-3xl font-light text-slate-500 dark:text-slate-400">€</span>
           </div>

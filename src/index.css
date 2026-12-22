@@ -124,6 +124,11 @@ body {
   outline-offset: 2px;
 }
 
+/* Nei campi il fuoco si vede già dalla riga sotto, che prende il colore dell'app */
+:is(.field, .bare):focus-visible {
+  outline: none;
+}
+
 @layer components {
   /* Sezione: spazio e una linea al posto del riquadro */
   .sec {
