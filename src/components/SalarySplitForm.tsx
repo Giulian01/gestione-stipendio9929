@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import type { ExpectedSalary } from '../types/finance';
 import { formatAmountInput, parseAmount } from '../utils/amount';
 import { computeDailyBudget } from '../utils/dailyBudget';
 import { toLocalIsoDate } from '../utils/financeEngine';
 import { formatCurrency, formatDateFull, formatDateShort } from '../utils/formatters';
+import { tapFeedback } from '../utils/haptics';
 import { goalProgress } from '../utils/goals';
 import {
   addDeposits,
@@ -16,11 +16,11 @@ import {
 import { GoalForm } from './GoalsSection';
 
 const FIELD_CLASS =
-  'rounded-xl border border-slate-300 bg-white px-3 py-2 text-right text-sm font-medium tabular-nums aria-invalid:border-rose-500 dark:border-slate-700 dark:bg-slate-950';
+  'field text-right tabular-nums aria-invalid:border-rose-500';
 const PRIMARY_CLASS =
-  'rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500 disabled:opacity-50';
+  'btn';
 const SECONDARY_CLASS =
-  'rounded-xl border border-slate-300 px-4 py-2 text-sm hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800';
+  'btn-2';
 
 /** Un campo svuotato vale zero. */
 const readAmount = (text: string) => (text.trim() === '' ? 0 : parseAmount(text));
@@ -68,8 +68,8 @@ export const SalarySplitForm: React.FC<SalarySplitFormProps> = ({ busta, next, o
 
   const parts = [
     { label: 'Spese fisse', value: fisse, color: 'bg-slate-400' },
-    { label: 'Risparmio', value: risparmio, color: 'bg-sky-600' },
-    { label: 'Resto', value: resto, color: 'bg-emerald-500' },
+    { label: 'Risparmio', value: risparmio, color: 'bg-[var(--ink)]' },
+    { label: 'Resto', value: resto, color: 'bg-[var(--accent)]' },
   ];
 
   return (
@@ -78,12 +78,13 @@ export const SalarySplitForm: React.FC<SalarySplitFormProps> = ({ busta, next, o
         e.preventDefault();
         if (!valid) return;
         splitSalary(amounts, percent, today);
+        tapFeedback();
         onClose();
       }}
       className="space-y-4"
     >
       <div>
-        <div className="flex h-3 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700" aria-hidden="true">
+        <div className="flex h-1.5 gap-0.5" aria-hidden="true">
           {parts.map((p) => (
             <div
               key={p.label}
@@ -100,7 +101,7 @@ export const SalarySplitForm: React.FC<SalarySplitFormProps> = ({ busta, next, o
                 {p.label}
               </dt>
               <dd
-                className={`mt-0.5 text-sm font-bold tabular-nums sm:text-base ${
+                className={`mt-0.5 text-[1.0625rem] tabular-nums ${
                   p.value < 0 ? 'text-rose-600 dark:text-rose-400' : ''
                 }`}
               >
@@ -112,7 +113,7 @@ export const SalarySplitForm: React.FC<SalarySplitFormProps> = ({ busta, next, o
       </div>
 
       {fixed.length > 0 ? (
-        <details className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+        <details className="text-sm">
           <summary className="cursor-pointer font-medium">
             {fixed.length === 1 ? '1 spesa fissa' : `${fixed.length} spese fisse`} prima del{' '}
             {formatDateFull(next.data)}
@@ -121,9 +122,9 @@ export const SalarySplitForm: React.FC<SalarySplitFormProps> = ({ busta, next, o
             {fixed.map((f) => (
               <li key={f.id} className="flex justify-between gap-3 tabular-nums">
                 <span className="min-w-0 truncate">
-                  {formatDateShort(f.data)} · {f.descrizione}
+                  {formatDateShort(f.data)} {f.descrizione}
                 </span>
-                <span className="shrink-0 font-semibold">{formatCurrency(f.importo)}</span>
+                <span className="shrink-0 font-medium">{formatCurrency(f.importo)}</span>
               </li>
             ))}
           </ul>
@@ -136,7 +137,7 @@ export const SalarySplitForm: React.FC<SalarySplitFormProps> = ({ busta, next, o
 
       {goals.length > 0 ? (
         <fieldset className="space-y-3">
-          <legend className="text-sm font-semibold">Quanto metti da parte</legend>
+          <legend className="text-sm font-medium">Quanto metti da parte</legend>
           <label className="flex items-center justify-between gap-3 text-xs">
             <span>
               Percentuale dello stipendio
@@ -183,14 +184,13 @@ export const SalarySplitForm: React.FC<SalarySplitFormProps> = ({ busta, next, o
           ))}
         </fieldset>
       ) : (
-        <div className="space-y-2.5 rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-800">
+        <div className="space-y-1 text-sm">
           <p>Per mettere da parte una quota serve un obiettivo di risparmio ancora da raggiungere.</p>
           <button
             type="button"
             onClick={() => setCreatingGoal(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+            className="btn-2"
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Crea un obiettivo
           </button>
         </div>
@@ -198,13 +198,13 @@ export const SalarySplitForm: React.FC<SalarySplitFormProps> = ({ busta, next, o
 
       <div role="status" className="space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
         {!valid ? (
-          <p className="font-semibold text-rose-600 dark:text-rose-400">
+          <p className="font-medium text-rose-600 dark:text-rose-400">
             Controlla le cifre: servono importi da zero in su e una percentuale fino a 100.
           </p>
         ) : (
           <>
             {resto < 0 && (
-              <p className="font-semibold text-rose-600 dark:text-rose-400">
+              <p className="font-medium text-rose-600 dark:text-rose-400">
                 Questo stipendio non basta: {formatCurrency(-resto)} vanno presi da quanto avevi già.
               </p>
             )}
@@ -218,7 +218,7 @@ export const SalarySplitForm: React.FC<SalarySplitFormProps> = ({ busta, next, o
         )}
       </div>
 
-      <div className="flex justify-end gap-2">
+      <div className="flex items-center justify-between gap-2">
         <button type="button" onClick={onClose} className={SECONDARY_CLASS}>
           Salta
         </button>

@@ -1,8 +1,7 @@
 import React from 'react';
-import { CalendarDays } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { toLocalIsoDate } from '../utils/financeEngine';
-import { formatCurrency, formatDateFull } from '../utils/formatters';
+import { formatCurrency, formatDayMonth } from '../utils/formatters';
 import { FREQUENZE, upcomingDeadlines } from '../utils/recurrence';
 
 const MONTHLY_DAYS = 30;
@@ -18,26 +17,25 @@ export const DeadlinesPanel: React.FC = () => {
   if (deadlines.length === 0) return null;
 
   return (
-    <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
-      <h2 className="flex items-center gap-1.5 text-sm font-semibold">
-        <CalendarDays className="h-4 w-4 text-violet-500" aria-hidden="true" />
-        Prossime scadenze
+    <div className="mt-8">
+      <h2 className="text-lg font-medium">
+              Prossime scadenze
       </h2>
-      <ul className="mt-2 divide-y divide-slate-100 text-xs dark:divide-slate-800">
+      <ul className="rows mt-1">
         {deadlines.map(({ rec, date }) => {
           const days = daysTo(date);
           return (
-            <li key={rec.id} className="flex items-center justify-between gap-3 py-1.5">
+            <li key={rec.id} className="flex items-center justify-between gap-4 py-3">
               <span className="min-w-0">
-                <strong className="block truncate">{rec.descrizione}</strong>
-                <span className="text-slate-500 dark:text-slate-400">
-                  {formatDateFull(date)} ·{' '}
+                <span className="block truncate text-[1.0625rem]">{rec.descrizione}</span>
+                <span className="hint">
+                  {formatDayMonth(date)},{' '}
                   {days === 0 ? 'oggi' : days === 1 ? 'domani' : `tra ${days} giorni`}
                   {rec.frequenza && rec.frequenza !== 'mensile' &&
-                    ` · ${FREQUENZE[rec.frequenza].label.toLowerCase()}`}
+                    `, ${FREQUENZE[rec.frequenza].label.toLowerCase()}`}
                 </span>
               </span>
-              <span className="shrink-0 font-semibold tabular-nums">{formatCurrency(rec.importo)}</span>
+              <span className="shrink-0 text-[1.0625rem] tabular-nums">{formatCurrency(rec.importo)}</span>
             </li>
           );
         })}

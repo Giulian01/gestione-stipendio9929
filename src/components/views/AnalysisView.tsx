@@ -1,15 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { Filter, Search, TrendingUp } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import {
   computeAnnualCompoundEstimate,
@@ -21,7 +10,8 @@ import { formatCurrency, formatPercent, MONTH_SHORT_IT } from '../../utils/forma
 import { normalizeKey } from '../../utils/normalizer';
 import { MonthComparisonCard } from '../MonthComparisonCard';
 import { YearReviewCard } from '../YearReviewCard';
-import { CategoryIcon } from '../ui/CategoryBadge';
+import { Hint } from '../ui/Hint';
+import { Meter } from '../ui/Meter';
 
 interface AnalysisViewProps {
   /** Apre la scheda sul riepilogo di questo anno. */
@@ -134,13 +124,6 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
     const inv = yearMonths.reduce((a, m) => a + m.investimentiMese, 0);
     const total = ord + imp + ric;
 
-    const chartData = yearMonths.map((m) => ({
-      name: MONTH_SHORT_IT[m.month - 1],
-      Ordinarie: Number(m.usciteOrdinarie.toFixed(2)),
-      Imprevisti: Number(m.usciteImprevisti.toFixed(2)),
-      'Spese fisse': Number(m.usciteRicorrenti.toFixed(2)),
-    }));
-
     const latestMonth = timeline.orderedMonths[timeline.orderedMonths.length - 1];
     const currentPrincipal = latestMonth ? latestMonth.investimentiCumulati : 0;
     const avgMonthlyPac = yearMonths.length > 0 ? inv / yearMonths.length : 0;
@@ -165,7 +148,6 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
       ric,
       inv,
       total,
-      chartData,
       currentPrincipal,
       avgMonthlyPac,
       annualCompoundNow,
@@ -174,26 +156,23 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
   }, [yearMonths, timeline.orderedMonths, state.settings.tassoAnnuoPercent]);
 
   return (
-    <div className="space-y-6">
+    <div>
       <MonthComparisonCard />
 
       {/* Header */}
       <section
         ref={yearSection}
-        className="flex scroll-mt-20 flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+        className="sec flex scroll-mt-20 flex-wrap items-center justify-between gap-3"
       >
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Analisi &amp; Statistiche · {selectedYear}</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Classifica voci rilevanti (≥ {formatCurrency(state.settings.sogliaSpeseRilevanti)}), matrice Categorie × Mesi e confronto tipologie
-          </p>
+          <h2 className="ttl">Tutto il {selectedYear}</h2>
         </div>
 
         <select
           aria-label="Anno analisi"
           value={selectedYear}
           onChange={(e) => setSelectedYear(Number(e.target.value))}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800"
+          className="field"
         >
           {withCurrentYear(timeline.yearsAvailable).map((y) => (
             <option key={y} value={y}>
@@ -205,149 +184,89 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
 
       <YearReviewCard year={selectedYear} onSelectYear={setSelectedYear} />
 
-      {/* Typology Comparison & Investment Simulator */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-base font-semibold">Confronto Tipologie: Ordinarie / Imprevisti / Spese fisse</h2>
-          <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-            <div className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800/70">
-              <p className="text-slate-500 dark:text-slate-400">Ordinarie</p>
-              <p className="mt-0.5 text-sm font-bold tabular-nums">{formatCurrency(typologySummary.ord)}</p>
-            </div>
-            <div className="rounded-xl bg-amber-500/10 p-2.5">
-              <p className="text-amber-700 dark:text-amber-300">Imprevisti</p>
-              <p className="mt-0.5 text-sm font-bold tabular-nums text-amber-700 dark:text-amber-300">
-                {formatCurrency(typologySummary.imp)}
-              </p>
-            </div>
-            <div className="rounded-xl bg-violet-500/10 p-2.5">
-              <p className="text-violet-700 dark:text-violet-300">Spese fisse</p>
-              <p className="mt-0.5 text-sm font-bold tabular-nums text-violet-700 dark:text-violet-300">
-                {formatCurrency(typologySummary.ric)}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-4 h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={typologySummary.chartData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-slate-200 dark:text-slate-800" />
-                <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="#94a3b8" />
-                <YAxis tick={{ fontSize: 11 }} stroke="#94a3b8" />
-                <Tooltip
-                  formatter={(value) => formatCurrency(Number(value))}
-                  contentStyle={{
-                    borderRadius: '0.75rem',
-                    borderColor: '#334155',
-                    backgroundColor: '#0f172a',
-                    color: '#f8fafc',
-                    fontSize: '12px',
-                  }}
-                />
-                <Legend wrapperStyle={{ fontSize: '12px' }} />
-                <Bar dataKey="Ordinarie" stackId="a" fill="#10b981" />
-                <Bar dataKey="Imprevisti" stackId="a" fill="#f59e0b" />
-                <Bar dataKey="Spese fisse" stackId="a" fill="#8b5cf6" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+      <section className="sec grid grid-cols-1 gap-x-16 gap-y-10 lg:grid-cols-2">
+        <div>
+          <h2 className="ttl">Che spese sono</h2>
+          <ul className="mt-4 space-y-5">
+            {(
+              [
+                ['Ordinarie', typologySummary.ord],
+                ['Spese fisse', typologySummary.ric],
+                ['Imprevisti', typologySummary.imp],
+              ] as const
+            ).map(([label, value]) => {
+              const percent = typologySummary.total > 0 ? (value / typologySummary.total) * 100 : 0;
+              return (
+                <li key={label}>
+                  <div className="mb-1.5 flex justify-between gap-4 tabular-nums">
+                    <span>{label}</span>
+                    <span>{formatCurrency(value)}</span>
+                  </div>
+                  <Meter label={`${label}, ${formatPercent(percent)} delle uscite`} percent={percent} />
+                </li>
+              );
+            })}
+          </ul>
         </div>
 
-        <div className="flex flex-col justify-between rounded-2xl border border-teal-500/30 bg-white p-4 shadow-xs lg:col-span-5 dark:bg-slate-900">
-          <div>
-            <div className="flex items-center gap-2 text-teal-600 dark:text-teal-400">
-              <TrendingUp className="h-5 w-5" aria-hidden="true" />
-              <h2 className="text-base font-semibold">Investimenti &amp; Rendimento Teorico</h2>
-            </div>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Tasso annuo impostato: <strong>{state.settings.tassoAnnuoPercent}%</strong> (capitalizzazione mensile stimata)
-            </p>
-
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="rounded-xl bg-teal-500/10 p-3">
-                <p className="text-[11px] font-medium text-teal-700 dark:text-teal-300">Montante Cumulato</p>
-                <p className="mt-1 text-xl font-bold tabular-nums text-teal-700 dark:text-teal-300">
-                  {formatCurrency(typologySummary.currentPrincipal)}
-                </p>
+        <div>
+          <h2 className="ttl flex justify-between gap-4 tabular-nums">
+            <span>Investiti</span>
+            <span>{formatCurrency(typologySummary.currentPrincipal)}</span>
+          </h2>
+          <Hint id="investiti" className="mt-1">
+            Stime al tasso annuo scelto nelle opzioni ({state.settings.tassoAnnuoPercent}%), se
+            continui a investire la media mensile dell&apos;anno.
+          </Hint>
+          <dl className="mt-3 space-y-2 tabular-nums">
+            {[
+              ['Media investita al mese', formatCurrency(typologySummary.avgMonthlyPac)],
+              ['Resa stimata in un anno', `+${formatCurrency(typologySummary.annualCompoundNow)}`],
+              ...typologySummary.projections.map((p) => [
+                `Tra ${p.years} ${p.years === 1 ? 'anno' : 'anni'}`,
+                formatCurrency(p.projected),
+              ]),
+            ].map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-4">
+                <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
+                <dd>{value}</dd>
               </div>
-              <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-800/70">
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  Rendimento Annuo Composto
-                </p>
-                <p className="mt-1 text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                  +{formatCurrency(typologySummary.annualCompoundNow)}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-2">
-              <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Proiezione con PAC medio attuale ({formatCurrency(typologySummary.avgMonthlyPac)}/mese):
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {typologySummary.projections.map((p) => (
-                  <div
-                    key={p.years}
-                    className="rounded-xl border border-slate-200 px-3 py-2 dark:border-slate-800"
-                  >
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Tra {p.years} {p.years === 1 ? 'anno' : 'anni'}
-                    </p>
-                    <p className="text-sm font-bold tabular-nums text-teal-600 dark:text-teal-400">
-                      {formatCurrency(p.projected)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+            ))}
+          </dl>
         </div>
       </section>
 
       {/* Matrix: Categorie x Mesi */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="mb-3">
-          <h2 className="text-base font-semibold">Matrice Categorie × Mesi ({selectedYear})</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Riepilogo mensile, totale annuale, media mensile e incidenza percentuale per categoria
-          </p>
-        </div>
+      <section className="sec">
+        <h2 className="ttl mb-3">Categorie mese per mese</h2>
 
         <div
           tabIndex={0}
           role="region"
           aria-label={`Matrice categorie per mesi ${selectedYear}`}
-          className="table-wrapper rounded-xl border border-slate-200 dark:border-slate-800"
+          className="table-wrapper"
         >
           <table className="w-full border-separate border-spacing-0 text-left text-xs">
-            <thead className="bg-slate-100 text-[11px] uppercase tracking-wider text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <thead className="text-sm text-slate-500 dark:text-slate-400">
               <tr>
-                <th className="sticky left-0 z-10 bg-slate-100 px-3 py-2.5 font-semibold dark:bg-slate-800">
+                <th className="sticky left-0 z-10 bg-[var(--bg)] py-2.5 pr-3 font-medium">
                   Categoria
                 </th>
                 {yearMonths.map((m) => (
-                  <th key={m.monthKey} className="whitespace-nowrap px-3 py-2.5 text-right font-semibold">
+                  <th key={m.monthKey} className="whitespace-nowrap px-3 py-2.5 text-right font-medium">
                     {MONTH_SHORT_IT[m.month - 1]}
                   </th>
                 ))}
-                <th className="whitespace-nowrap px-3 py-2.5 text-right font-semibold">Totale</th>
-                <th className="whitespace-nowrap px-3 py-2.5 text-right font-semibold">Media</th>
-                <th className="whitespace-nowrap px-3 py-2.5 text-right font-semibold">%</th>
+                <th className="whitespace-nowrap px-3 py-2.5 text-right font-medium">Totale</th>
+                <th className="whitespace-nowrap px-3 py-2.5 text-right font-medium">Media</th>
+                <th className="whitespace-nowrap px-3 py-2.5 text-right font-medium">%</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="[&_td]:border-t [&_td]:border-[var(--line)] [&_th]:border-t [&_th]:border-[var(--line)]">
               {categoryMatrix.rows.map((row) => (
-                <tr key={row.category.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                  <th className="sticky left-0 z-10 bg-white px-3 py-2 font-medium whitespace-nowrap dark:bg-slate-900">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span
-                        className="inline-flex h-5 w-5 items-center justify-center rounded"
-                        style={{ backgroundColor: `${row.category.colore}20`, color: row.category.colore }}
-                      >
-                        <CategoryIcon iconName={row.category.icona} className="h-3 w-3" />
-                      </span>
-                      <span>{row.category.nome}</span>
-                    </span>
+                <tr key={row.category.id}>
+                  <th className="sticky left-0 z-10 bg-[var(--bg)] py-2 pr-3 font-normal whitespace-nowrap">
+                    {row.category.nome}
                   </th>
                   {row.cells.map((val, idx) => (
                     <td
@@ -358,10 +277,10 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
                           : 'text-slate-800 dark:text-slate-200'
                       }`}
                     >
-                      {val === 0 ? '—' : formatCurrency(val)}
+                      {val === 0 ? '' : formatCurrency(val)}
                     </td>
                   ))}
-                  <td className="whitespace-nowrap px-3 py-2 text-right font-bold tabular-nums">
+                  <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">
                     {formatCurrency(row.total)}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-500 dark:text-slate-400">
@@ -373,17 +292,17 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
                 </tr>
               ))}
             </tbody>
-            <tfoot className="bg-slate-100 font-bold dark:bg-slate-800/80">
+            <tfoot className="[&_td]:border-t [&_th]:border-t [&_td]:border-[var(--ink)] [&_th]:border-[var(--ink)]">
               <tr>
-                <th className="sticky left-0 z-10 bg-slate-100 px-3 py-2.5 dark:bg-slate-800">
-                  TOTALE SPESE
+                <th className="sticky left-0 z-10 bg-[var(--bg)] py-2.5 pr-3 font-medium">
+                  Totale
                 </th>
                 {categoryMatrix.monthlyTotals.map((tot, idx) => (
                   <td key={yearMonths[idx].monthKey} className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
                     {formatCurrency(tot)}
                   </td>
                 ))}
-                <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-rose-600 dark:text-rose-400">
+                <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
                   {formatCurrency(categoryMatrix.grandYearTotal)}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
@@ -397,27 +316,21 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
       </section>
 
       {/* Description Ranking */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <section className="sec">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold">Classifica delle Descrizioni</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Voci aggregate per descrizione ({filteredDescriptions.length} voci visualizzate)
-            </p>
+            <h2 className="ttl">Dove spendi di più</h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
-                aria-hidden="true"
-              />
               <input
                 type="search"
-                placeholder="Filtra voce..."
+                placeholder="Cerca una voce"
                 value={descQuery}
                 onChange={(e) => setDescQuery(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-brand-500 dark:border-slate-700 dark:bg-slate-950"
+                aria-label="Cerca una voce"
+                className="field"
               />
             </div>
 
@@ -425,14 +338,9 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
               type="button"
               onClick={() => setOnlyRelevant((v) => !v)}
               aria-pressed={onlyRelevant}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
-                onlyRelevant
-                  ? 'border-brand-500 bg-brand-500/15 text-brand-700 dark:text-brand-300'
-                  : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-              }`}
+              className="opt"
             >
-              <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-              Solo rilevanti (≥ {state.settings.sogliaSpeseRilevanti}€)
+              Solo da {state.settings.sogliaSpeseRilevanti} € in su
             </button>
           </div>
         </div>
@@ -441,24 +349,25 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
           tabIndex={0}
           role="region"
           aria-label="Classifica descrizioni"
-          className="table-wrapper max-h-[420px] rounded-xl border border-slate-200 dark:border-slate-800"
+          className="table-wrapper max-h-[480px]"
         >
           <table className="w-full border-separate border-spacing-0 text-left text-xs">
-            <thead className="sticky top-0 z-10 bg-slate-100 uppercase tracking-wider text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <thead className="text-sm text-slate-500 dark:text-slate-400">
               <tr>
-                <th className="px-3 py-2.5 font-semibold">#</th>
-                <th className="px-3 py-2.5 font-semibold">Descrizione</th>
-                <th className="px-3 py-2.5 font-semibold">Categoria</th>
-                <th className="px-3 py-2.5 text-right font-semibold">Mov.</th>
-                <th className="px-3 py-2.5 text-right font-semibold">Media</th>
-                <th className="px-3 py-2.5 text-right font-semibold">Totale Netto</th>
-                <th className="px-3 py-2.5 text-center font-semibold">Rilevante</th>
+                <th className="py-2.5 pr-3 font-medium">
+                  <span className="sr-only">Posizione</span>
+                </th>
+                <th className="px-3 py-2.5 font-medium">Descrizione</th>
+                <th className="px-3 py-2.5 font-medium">Categoria</th>
+                <th className="px-3 py-2.5 text-right font-medium">Volte</th>
+                <th className="px-3 py-2.5 text-right font-medium">Media</th>
+                <th className="px-3 py-2.5 text-right font-medium">Totale</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="[&_td]:border-t [&_td]:border-[var(--line)] [&_th]:border-t [&_th]:border-[var(--line)]">
               {filteredDescriptions.map((item, idx) => (
-                <tr key={item.label + idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                  <td className="px-3 py-2 text-slate-400 tabular-nums">{idx + 1}</td>
+                <tr key={item.label + idx}>
+                  <td className="py-2 pr-3 text-slate-500 tabular-nums dark:text-slate-400">{idx + 1}</td>
                   <td className="px-3 py-2 font-medium">{item.label}</td>
                   <td className="px-3 py-2 text-slate-500 dark:text-slate-400">{item.primaryCat}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{item.count}</td>
@@ -466,20 +375,11 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
                     {formatCurrency(item.avg)}
                   </td>
                   <td
-                    className={`px-3 py-2 text-right font-bold tabular-nums ${
+                    className={`px-3 py-2 text-right font-medium tabular-nums ${
                       item.total < 0 ? 'text-emerald-600 dark:text-emerald-400' : ''
                     }`}
                   >
                     {formatCurrency(item.total)}
-                  </td>
-                  <td className="px-3 py-2 text-center">
-                    {item.isRelevant ? (
-                      <span className="inline-flex rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                        SI
-                      </span>
-                    ) : (
-                      <span className="text-slate-300 dark:text-slate-600">—</span>
-                    )}
                   </td>
                 </tr>
               ))}
