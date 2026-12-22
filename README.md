@@ -20,3 +20,6 @@ React + Vite + TypeScript, Tailwind CSS v4, Recharts, Lucide, SheetJS (`xlsx`), 
 3. `vercel.json` gestisce il fallback SPA su `index.html`, la cache immutabile di `/assets` e il non-caching di `sw.js` e `manifest.webmanifest`.
 
 Requisiti: Node.js >= 20.19.
+
+## App per l'orologio
+Il codice Wear OS è in [`watch/`](watch/README.md) e non fa parte della build su Vercel.

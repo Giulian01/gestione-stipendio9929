@@ -1,0 +1,86 @@
+{
+  "remote": {
+    "schemaVersion": 1,
+    "updatedAt": "2030-11-30T10:00:00.000Z",
+    "state": {
+      "version": 1,
+      "settings": {
+        "annoLavoro": 2030,
+        "tassoAnnuoPercent": 2.50,
+        "sogliaSpeseRilevanti": 25,
+        "saldoInizialePrimoMese": 100,
+        "mostraLiquiditaNetta": false,
+        "autoGeneraRicorrenti": true,
+        "campoFuturo": { "x": [1, null, "é"] }
+      },
+      "categories": [],
+      "keywordRules": [{ "id": "k", "keyword": "bar", "categoria": "Svago" }],
+      "months": {
+        "2030-11": {
+          "monthKey": "2030-11",
+          "year": 2030,
+          "month": 11,
+          "bustaPaga": 1000.10,
+          "paghetta": 0,
+          "altreEntrate": [],
+          "uscite": [
+            { "id": "a", "data": null, "descrizione": "Libro", "importo": 12.30, "tipologia": "X", "catManuale": null, "isInvestimento": false }
+          ],
+          "ricorrentiGenerati": true
+        }
+      },
+      "recurring": [],
+      "debts": []
+    },
+    "revision": "r1",
+    "history": ["r0"]
+  },
+  "uploaded": {
+    "schemaVersion": 1,
+    "updatedAt": "2030-12-01T08:00:00.000Z",
+    "state": {
+      "version": 1,
+      "settings": {
+        "annoLavoro": 2030,
+        "tassoAnnuoPercent": 2.50,
+        "sogliaSpeseRilevanti": 25,
+        "saldoInizialePrimoMese": 100,
+        "mostraLiquiditaNetta": false,
+        "autoGeneraRicorrenti": true,
+        "campoFuturo": { "x": [1, null, "é"] }
+      },
+      "categories": [],
+      "keywordRules": [{ "id": "k", "keyword": "bar", "categoria": "Svago" }],
+      "months": {
+        "2030-11": {
+          "monthKey": "2030-11",
+          "year": 2030,
+          "month": 11,
+          "bustaPaga": 1000.10,
+          "paghetta": 0,
+          "altreEntrate": [],
+          "uscite": [
+            { "id": "a", "data": null, "descrizione": "Libro", "importo": 12.30, "tipologia": "X", "catManuale": null, "isInvestimento": false }
+          ],
+          "ricorrentiGenerati": true
+        },
+        "2030-12": {
+          "monthKey": "2030-12",
+          "year": 2030,
+          "month": 12,
+          "bustaPaga": 0,
+          "paghetta": 0,
+          "altreEntrate": [],
+          "uscite": [
+            { "data": "2030-12-01", "descrizione": "Bar", "importo": 1.2, "tipologia": "ORDINARIA", "catManuale": null, "isInvestimento": false, "id": "exp-2030-12-1000-abcd" }
+          ],
+          "ricorrentiGenerati": false
+        }
+      },
+      "recurring": [],
+      "debts": []
+    },
+    "revision": "r2",
+    "history": ["r1", "r0"]
+  }
+}
