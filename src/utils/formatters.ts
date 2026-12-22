@@ -52,9 +52,9 @@ export function formatNumber(value: number): string {
   return numberFormatter.format(safe);
 }
 
-export function formatPercent(value: number): string {
+export function formatPercent(value: number, decimals = 1): string {
   const safe = Number.isFinite(value) ? value : 0;
-  return `${safe.toFixed(1).replace('.', ',')}%`;
+  return `${safe.toFixed(decimals).replace('.', ',')}%`;
 }
 
 export function formatDateShort(iso: string | null): string {
@@ -75,4 +75,21 @@ export function formatMonthLabel(monthKey: string): string {
   const [y, m] = monthKey.split('-').map(Number);
   if (!y || !m) return monthKey;
   return `${MONTH_NAMES_IT[m - 1] ?? m} ${y}`;
+}
+
+const dayFormatter = new Intl.DateTimeFormat('it-IT', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+});
+
+/** "Oggi", "Ieri" oppure "lun 21 dicembre"; `today` è una data YYYY-MM-DD. */
+export function formatDayLabel(iso: string | null, today: string): string {
+  if (!iso) return 'Senza data';
+  const days = Math.round((Date.parse(today) - Date.parse(iso)) / 86_400_000);
+  if (!Number.isFinite(days)) return iso;
+  if (days === 0) return 'Oggi';
+  if (days === 1) return 'Ieri';
+  return dayFormatter.format(new Date(iso));
 }

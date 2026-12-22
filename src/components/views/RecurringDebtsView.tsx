@@ -84,7 +84,7 @@ export const RecurringDebtsView: React.FC = () => {
     const label = `${MONTH_NAMES_IT[m - 1]} ${y}`;
     setGenFeedback(
       count > 0
-        ? `Aggiunte ${count} voci SI mancanti in ${label}.`
+        ? `Aggiunte ${count} spese fisse mancanti in ${label}.`
         : `Nessuna voce mancante: ${label} ha già tutte le ricorrenti attive.`
     );
     setTimeout(() => setGenFeedback(null), 4000);
@@ -193,13 +193,13 @@ export const RecurringDebtsView: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      {/* SECTION 1: SPESE RICORRENTI (SI) */}
+      {/* SECTION 1: SPESE FISSE */}
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
               <Repeat className="h-5 w-5 text-violet-500" aria-hidden="true" />
-              <h1 className="text-xl font-bold tracking-tight">Spese Ricorrenti (Tag SI)</h1>
+              <h1 className="text-xl font-bold tracking-tight">Spese fisse</h1>
             </div>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Anagrafica abbonamenti e quote fisse mensili. Generazione automatica senza duplicati.
@@ -750,7 +750,7 @@ export const RecurringDebtsView: React.FC = () => {
                     className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950"
                   >
                     <option value="ORDINARIA">ORDINARIA</option>
-                    <option value="X">X · Imprevisto</option>
+                    <option value="X">Imprevisto</option>
                   </select>
                 </div>
               </div>

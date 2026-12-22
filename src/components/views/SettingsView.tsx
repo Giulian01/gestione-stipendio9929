@@ -467,7 +467,7 @@ export const SettingsView: React.FC = () => {
                 onChange={(e) => updateSettings({ autoGeneraRicorrenti: e.target.checked })}
                 className="rounded"
               />
-              Aggiungi da sole le spese ricorrenti (SI) quando inizi a usare il mese corrente o uno futuro
+              Aggiungi da sole le spese fisse quando inizi a usare il mese corrente o uno futuro
             </label>
             <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium">
               <input
@@ -817,7 +817,7 @@ export const SettingsView: React.FC = () => {
                 Parole chiave: <strong>{excelPreview.summary.rulesCount}</strong>
               </li>
               <li className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
-                Ricorrenti (SI): <strong>{excelPreview.summary.recurringCount}</strong>
+                Spese fisse: <strong>{excelPreview.summary.recurringCount}</strong>
               </li>
               <li className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
                 Debiti: <strong>{excelPreview.summary.debtsCount}</strong>

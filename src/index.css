@@ -45,6 +45,19 @@ p, li {
   }
 }
 
+/* Comparsa morbida quando si cambia scheda */
+@media (prefers-reduced-motion: no-preference) {
+  .view-enter {
+    animation: view-enter 180ms ease-out;
+  }
+}
+
+@keyframes view-enter {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Native <dialog> modal containment & backdrop */
 dialog:modal {
   overscroll-behavior: contain;

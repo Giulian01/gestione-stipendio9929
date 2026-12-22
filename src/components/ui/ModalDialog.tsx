@@ -88,9 +88,9 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
       ref={dialogRef}
       aria-labelledby={titleId}
       {...({ closedby: 'any' } as Record<string, string>)}
-      className={`m-auto w-[calc(100%-1.5rem)] ${maxWidthClass} rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 open:flex open:flex-col max-h-[90dvh]`}
+      className={`m-auto w-[calc(100%-1.5rem)] ${maxWidthClass} max-sm:mb-0 max-sm:w-full max-sm:max-w-none rounded-2xl max-sm:rounded-b-none border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 open:flex open:flex-col max-h-[90dvh]`}
     >
-      <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
         <div>
           <h1 id={titleId} className="text-lg font-semibold leading-tight">
             {title}

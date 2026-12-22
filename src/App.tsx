@@ -22,6 +22,7 @@ const AppContent: React.FC = () => {
       setSelectedMonthKey(monthKey);
     }
     setActiveTab(tab);
+    window.scrollTo(0, 0);
   };
 
   const handleOpenQuickAdd = () => {
@@ -42,7 +43,9 @@ const AppContent: React.FC = () => {
       onSelectTab={(t) => handleNavigateTab(t)}
       onOpenQuickAdd={handleOpenQuickAdd}
     >
-      {activeTab === 'dashboard' && <DashboardView onNavigateTab={handleNavigateTab} />}
+      {activeTab === 'dashboard' && (
+        <DashboardView onNavigateTab={handleNavigateTab} onEditExpense={handleEditExpense} />
+      )}
       {activeTab === 'month' && (
         <MonthView
           selectedMonthKey={selectedMonthKey}

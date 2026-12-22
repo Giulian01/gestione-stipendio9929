@@ -5,7 +5,7 @@ import {
   Cloud,
   CloudOff,
   Download,
-  LayoutDashboard,
+  House,
   Moon,
   Plus,
   RefreshCw,
@@ -40,11 +40,11 @@ const NAV_ITEMS: Array<{
   shortLabel: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard },
-  { id: 'month', label: 'Movimenti Mese', shortLabel: 'Mese', icon: CalendarDays },
+  { id: 'dashboard', label: 'Home', shortLabel: 'Home', icon: House },
+  { id: 'month', label: 'Movimenti del mese', shortLabel: 'Mese', icon: CalendarDays },
   { id: 'analysis', label: 'Analisi', shortLabel: 'Analisi', icon: BarChart3 },
-  { id: 'recurring', label: 'Ricorrenti & Debiti', shortLabel: 'Fissi/Deb.', icon: Repeat },
-  { id: 'settings', label: 'Impostazioni & Dati', shortLabel: 'Dati', icon: Settings },
+  { id: 'recurring', label: 'Spese fisse e debiti', shortLabel: 'Fisse', icon: Repeat },
+  { id: 'settings', label: 'Impostazioni', shortLabel: 'Opzioni', icon: Settings },
 ];
 
 export const Layout: React.FC<LayoutProps> = ({
@@ -102,6 +102,8 @@ export const Layout: React.FC<LayoutProps> = ({
     ? currentSaldo - timeline.unpaidDebtsTotal
     : currentSaldo;
 
+  const activeItem = NAV_ITEMS.find((n) => n.id === activeTab);
+
   return (
     <div className="min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       {/* Desktop Sidebar */}
@@ -143,7 +145,7 @@ export const Layout: React.FC<LayoutProps> = ({
         <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
           <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-800/70">
             <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              {state.settings.mostraLiquiditaNetta ? 'Liquidità Reale Netta' : 'Saldo Finale'}
+              {state.settings.mostraLiquiditaNetta ? 'Saldo senza i debiti' : 'Saldo'}
             </p>
             <p className="mt-0.5 text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
               {formatCurrency(displayLiquidity)}
@@ -173,19 +175,23 @@ export const Layout: React.FC<LayoutProps> = ({
                 <Wallet className="h-4 w-4" aria-hidden="true" />
               </div>
               <div>
-                <p className="text-sm font-bold leading-none">Gestione Stipendio</p>
-                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  {state.settings.mostraLiquiditaNetta ? 'Netto' : 'Saldo'}:{' '}
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                    {formatCurrency(displayLiquidity)}
-                  </span>
+                <p className="text-base font-bold leading-tight">
+                  {activeTab === 'dashboard' ? 'Gestione Stipendio' : activeItem?.label}
                 </p>
+                {activeTab !== 'dashboard' && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {state.settings.mostraLiquiditaNetta ? 'Senza debiti' : 'Saldo'}:{' '}
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                      {formatCurrency(displayLiquidity)}
+                    </span>
+                  </p>
+                )}
               </div>
             </div>
 
             <div className="hidden md:block">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                {NAV_ITEMS.find((n) => n.id === activeTab)?.label}
+                {activeItem?.label}
               </p>
             </div>
 
@@ -335,7 +341,11 @@ export const Layout: React.FC<LayoutProps> = ({
           )}
         </header>
 
-        <main className="mx-auto max-w-7xl px-4 pb-28 pt-5 sm:px-6 md:pb-24">{children}</main>
+        <main className="mx-auto max-w-7xl px-4 pb-28 pt-5 sm:px-6 md:pb-24">
+          <div key={activeTab} className="view-enter">
+            {children}
+          </div>
+        </main>
       </div>
 
       {/* Floating Quick Add + Button (always visible) */}
@@ -383,13 +393,20 @@ export const Layout: React.FC<LayoutProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectTab(item.id)}
+                  aria-current={active ? 'page' : undefined}
                   className={`flex w-full flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition ${
                     active
-                      ? 'text-emerald-600 dark:text-emerald-400'
+                      ? 'text-emerald-700 dark:text-emerald-400'
                       : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
                   }`}
                 >
-                  <Icon className="h-5 w-5" aria-hidden="true" />
+                  <span
+                    className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors ${
+                      active ? 'bg-emerald-500/15' : ''
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
                   <span className="truncate">{item.shortLabel}</span>
                 </button>
               </li>

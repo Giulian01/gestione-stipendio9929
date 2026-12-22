@@ -1,9 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Edit2,
   Plus,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Trash2,
   TrendingUp,
 } from 'lucide-react';
@@ -16,18 +20,26 @@ import {
   getMissingRecurringForMonth,
   isInvestmentExpense,
   makeMonthKey,
+  toLocalIsoDate,
 } from '../../utils/financeEngine';
 import {
   formatCurrency,
   formatDateShort,
+  formatDayLabel,
+  formatPercent,
   MONTH_NAMES_IT,
   MONTH_SHORT_IT,
 } from '../../utils/formatters';
 import { parseAmount } from '../../utils/amount';
 import { AmountInput } from '../ui/AmountInput';
-import { CategoryBadge, TipologiaBadge } from '../ui/CategoryBadge';
+import { TipologiaBadge } from '../ui/CategoryBadge';
+import { ExpenseRow } from '../ui/ExpenseRow';
 import { ModalDialog } from '../ui/ModalDialog';
+import { SpendingBar } from '../ui/SpendingBar';
 import type { QuickAddEditTarget } from '../QuickAddModal';
+
+const ARROW_CLASS =
+  'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800';
 
 interface MonthViewProps {
   selectedMonthKey: string;
@@ -58,6 +70,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'ALL' | TipologiaSpesa>('ALL');
   const [catFilter, setCatFilter] = useState<string>('ALL');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [onlyInv, setOnlyInv] = useState(false);
   const [onlyRefunds, setOnlyRefunds] = useState(false);
 
@@ -83,12 +97,23 @@ export const MonthView: React.FC<MonthViewProps> = ({
     onSelectMonthKey(key);
   };
 
+  const handleShiftMonth = (step: 1 | -1) => {
+    const target = new Date(selYear, selMonth - 1 + step, 1);
+    handleSelectMonth(target.getFullYear(), target.getMonth() + 1);
+  };
+
+  const handleGoToCurrent = () => {
+    const [year, month] = getCurrentMonthKey().split('-').map(Number);
+    handleSelectMonth(year, month);
+    setPickerOpen(false);
+  };
+
   const handleGenerateRecurring = () => {
     const count = generateRecurringInMonth(selectedMonthKey);
     setToastMsg(
       count > 0
-        ? `Generate ${count} spese ricorrenti (SI) per ${MONTH_NAMES_IT[selMonth - 1]}.`
-        : 'Tutte le spese ricorrenti attive sono già presenti in questo mese.'
+        ? `Spese fisse aggiunte a ${MONTH_NAMES_IT[selMonth - 1].toLowerCase()}: ${count}.`
+        : 'Tutte le spese fisse attive sono già presenti in questo mese.'
     );
     setTimeout(() => setToastMsg(null), 4000);
   };
@@ -123,6 +148,20 @@ export const MonthView: React.FC<MonthViewProps> = ({
     });
   }, [rowsWithRunning, search, typeFilter, catFilter, onlyInv, onlyRefunds]);
 
+  const activeFilters =
+    Number(typeFilter !== 'ALL') + Number(catFilter !== 'ALL') + Number(onlyInv) + Number(onlyRefunds);
+
+  // Dal giorno più recente; in fondo i movimenti senza data
+  const dayGroups = useMemo(() => {
+    const groups = new Map<string, typeof filteredRows>();
+    for (const row of filteredRows) {
+      const day = row.exp.data ?? '';
+      groups.set(day, [...(groups.get(day) ?? []), row]);
+    }
+    return [...groups].sort(([a], [b]) => b.localeCompare(a));
+  }, [filteredRows]);
+  const today = toLocalIsoDate(new Date());
+
   const handleAddExtra = (e: React.FormEvent) => {
     e.preventDefault();
     const num = parseAmount(extraAmount);
@@ -150,74 +189,113 @@ export const MonthView: React.FC<MonthViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Year & 12-Month Selector */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight">
-              {MONTH_NAMES_IT[selMonth - 1]} {selYear}
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Entrate, movimenti mensili e riepilogo progressivo
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <select
-              aria-label="Anno movimenti"
-              value={selYear}
-              onChange={(e) => handleSelectMonth(Number(e.target.value), selMonth)}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800"
-            >
-              {Array.from(new Set([...timeline.yearsAvailable, selYear, selYear + 1]))
-                .sort((a, b) => a - b)
-                .map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-            </select>
-
+      {/* Mese mostrato, con frecce e scelta diretta */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => handleShiftMonth(-1)}
+            aria-label="Mese precedente"
+            className={ARROW_CLASS}
+          >
+            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <h1 className="min-w-0">
             <button
               type="button"
-              onClick={handleGenerateRecurring}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-500/40 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-500/20 dark:text-violet-300"
+              onClick={() => setPickerOpen((v) => !v)}
+              aria-expanded={pickerOpen}
+              className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-lg font-bold tracking-tight hover:bg-slate-100 dark:hover:bg-slate-800"
             >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                Genera SI {missingRecurring.length > 0 ? `(${missingRecurring.length})` : ''}
-              </span>
+              {MONTH_NAMES_IT[selMonth - 1]} {selYear}
+              <ChevronDown
+                className={`h-4 w-4 text-slate-500 transition-transform ${pickerOpen ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
             </button>
-          </div>
+          </h1>
+          <button
+            type="button"
+            onClick={() => handleShiftMonth(1)}
+            aria-label="Mese successivo"
+            className={ARROW_CLASS}
+          >
+            <ChevronRight className="h-5 w-5" aria-hidden="true" />
+          </button>
         </div>
 
-        <div className="mt-3 grid grid-cols-4 gap-1.5 sm:grid-cols-6 md:grid-cols-12">
-          {MONTH_SHORT_IT.map((label, idx) => {
-            const mNum = idx + 1;
-            const mKey = makeMonthKey(selYear, mNum);
-            const isSelected = mKey === selectedMonthKey;
-            const hasData = Boolean(state.months[mKey]?.uscite.length || state.months[mKey]?.bustaPaga);
-            return (
-              <button
-                key={mKey}
-                type="button"
-                onClick={() => handleSelectMonth(selYear, mNum)}
-                className={`relative rounded-xl px-2 py-2 text-xs font-semibold transition ${
-                  isSelected
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : hasData
-                    ? 'bg-slate-100 text-slate-800 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700'
-                    : 'border border-dashed border-slate-200 text-slate-400 hover:border-slate-300 hover:text-slate-600 dark:border-slate-800 dark:text-slate-500'
-                }`}
+        {pickerOpen && (
+          <div className="mt-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+            <div className="flex items-center justify-between gap-2">
+              <select
+                aria-label="Anno movimenti"
+                value={selYear}
+                onChange={(e) => handleSelectMonth(Number(e.target.value), selMonth)}
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800"
               >
-                {label}
-                {hasData && !isSelected && (
-                  <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                )}
-              </button>
-            );
-          })}
-        </div>
+                {Array.from(new Set([...timeline.yearsAvailable, selYear, selYear + 1]))
+                  .sort((a, b) => a - b)
+                  .map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+              </select>
+              {selectedMonthKey !== getCurrentMonthKey() && (
+                <button
+                  type="button"
+                  onClick={handleGoToCurrent}
+                  className="rounded-xl px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400"
+                >
+                  Torna al mese corrente
+                </button>
+              )}
+            </div>
+            <div className="mt-3 grid grid-cols-4 gap-1.5 sm:grid-cols-6 md:grid-cols-12">
+              {MONTH_SHORT_IT.map((label, idx) => {
+                const mNum = idx + 1;
+                const mKey = makeMonthKey(selYear, mNum);
+                const isSelected = mKey === selectedMonthKey;
+                const hasData = Boolean(state.months[mKey]?.uscite.length || state.months[mKey]?.bustaPaga);
+                return (
+                  <button
+                    key={mKey}
+                    type="button"
+                    onClick={() => {
+                      handleSelectMonth(selYear, mNum);
+                      setPickerOpen(false);
+                    }}
+                    className={`relative rounded-xl px-2 py-2 text-xs font-semibold transition ${
+                      isSelected
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : hasData
+                        ? 'bg-slate-100 text-slate-800 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700'
+                        : 'border border-dashed border-slate-200 text-slate-400 hover:border-slate-300 hover:text-slate-600 dark:border-slate-800 dark:text-slate-500'
+                    }`}
+                  >
+                    {label}
+                    {hasData && !isSelected && (
+                      <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {missingRecurring.length > 0 && (
+          <button
+            type="button"
+            onClick={handleGenerateRecurring}
+            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-violet-500/40 bg-violet-500/10 px-3 py-2 text-sm font-semibold text-violet-700 hover:bg-violet-500/20 dark:text-violet-300"
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            {missingRecurring.length === 1
+              ? 'Aggiungi 1 spesa fissa che manca'
+              : `Aggiungi ${missingRecurring.length} spese fisse che mancano`}
+          </button>
+        )}
 
         {toastMsg && (
           <p role="status" className="mt-3 rounded-xl bg-emerald-500/15 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
@@ -228,6 +306,59 @@ export const MonthView: React.FC<MonthViewProps> = ({
 
       {/* Top Monthly Income & Summary */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Riepilogo del mese */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            {selectedMonthKey < getCurrentMonthKey() ? 'Rimasti a fine mese' : 'Ti restano'}
+          </p>
+          <p
+            className={`text-3xl font-bold tracking-tight tabular-nums ${
+              saldoFinale >= 0
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : 'text-rose-600 dark:text-rose-400'
+            }`}
+          >
+            {formatCurrency(saldoFinale)}
+          </p>
+          <SpendingBar spent={usciteNette} available={disponibilita} />
+
+          <dl className="mt-4 grid grid-cols-2 gap-3">
+            <div>
+              <dt className="text-xs text-slate-500 dark:text-slate-400">Disponibili nel mese</dt>
+              <dd className="text-lg font-bold tabular-nums">{formatCurrency(disponibilita)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate-500 dark:text-slate-400">Spesi</dt>
+              <dd className="text-lg font-bold tabular-nums">{formatCurrency(usciteNette)}</dd>
+            </div>
+          </dl>
+
+          <details className="mt-3 border-t border-slate-100 pt-1 text-sm dark:border-slate-800">
+            <summary className="cursor-pointer py-2.5 font-semibold text-slate-600 dark:text-slate-300">
+              Dettagli del mese
+            </summary>
+            <dl className="space-y-1.5 pb-1">
+              {(
+                [
+                  ['Spese ordinarie', formatCurrency(computed?.usciteOrdinarie ?? 0)],
+                  ['Imprevisti', formatCurrency(computed?.usciteImprevisti ?? 0)],
+                  ['Spese fisse', formatCurrency(computed?.usciteRicorrenti ?? 0)],
+                  ['Investiti questo mese', formatCurrency(invMese)],
+                  [
+                    `Rendimento stimato (${formatPercent(state.settings.tassoAnnuoPercent, 2)})`,
+                    `+${formatCurrency(rendMensile)} al mese`,
+                  ],
+                ] as const
+              ).map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
+                  <dd className="shrink-0 font-semibold tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        </div>
+
         {/* Entrate Card */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-3 flex items-center justify-between">
@@ -309,89 +440,39 @@ export const MonthView: React.FC<MonthViewProps> = ({
             <span className="font-semibold tabular-nums">{formatCurrency(saldoIniziale)}</span>
           </div>
         </div>
-
-        {/* Summary KPIs */}
-        <div className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-3 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
-          <div>
-            <p className="text-[11px] font-medium uppercase text-slate-500 dark:text-slate-400">
-              Disponibilità Totale
-            </p>
-            <p className="mt-1 text-lg font-bold tabular-nums">{formatCurrency(disponibilita)}</p>
-          </div>
-          <div>
-            <p className="text-[11px] font-medium uppercase text-slate-500 dark:text-slate-400">
-              Uscite Nette
-            </p>
-            <p className="mt-1 text-lg font-bold tabular-nums text-rose-600 dark:text-rose-400">
-              {formatCurrency(usciteNette)}
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-medium uppercase text-slate-500 dark:text-slate-400">
-              Saldo Finale
-            </p>
-            <p
-              className={`mt-1 text-lg font-bold tabular-nums ${
-                saldoFinale >= 0
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-rose-600 dark:text-rose-400'
-              }`}
-            >
-              {formatCurrency(saldoFinale)}
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-medium uppercase text-slate-500 dark:text-slate-400">
-              Ordinarie / Imprev. / SI
-            </p>
-            <p className="mt-1 text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">
-              {formatCurrency(computed?.usciteOrdinarie ?? 0)} ·{' '}
-              <span className="text-amber-600 dark:text-amber-400">
-                {formatCurrency(computed?.usciteImprevisti ?? 0)}
-              </span>{' '}
-              ·{' '}
-              <span className="text-violet-600 dark:text-violet-400">
-                {formatCurrency(computed?.usciteRicorrenti ?? 0)}
-              </span>
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-medium uppercase text-slate-500 dark:text-slate-400">
-              Investimenti Mese
-            </p>
-            <p className="mt-1 text-lg font-bold tabular-nums text-teal-600 dark:text-teal-400">
-              {formatCurrency(invMese)}
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-medium uppercase text-slate-500 dark:text-slate-400">
-              Rendimento Teorico ({state.settings.tassoAnnuoPercent}%)
-            </p>
-            <p className="mt-1 text-sm font-bold tabular-nums text-teal-600 dark:text-teal-400">
-              +{formatCurrency(rendMensile)} / mese
-            </p>
-          </div>
-        </div>
       </section>
 
       {/* Search & Filters */}
       <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
-          <div className="relative flex-1">
+        <div className="flex flex-wrap gap-2.5 md:flex-nowrap md:items-center md:justify-between">
+          <div className="relative min-w-0 flex-1">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
               aria-hidden="true"
             />
             <input
               type="search"
-              placeholder="Cerca descrizione o categoria..."
+              placeholder="Cerca una spesa"
+              aria-label="Cerca per descrizione o categoria"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-expanded={filtersOpen}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 md:hidden dark:border-slate-700 dark:text-slate-300"
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            Filtri{activeFilters > 0 ? ` (${activeFilters})` : ''}
+          </button>
+
+          <div
+            className={`flex-wrap items-center gap-2 md:flex ${filtersOpen ? 'flex' : 'hidden'}`}
+          >
             <select
               aria-label="Filtra tipologia"
               value={typeFilter}
@@ -399,9 +480,9 @@ export const MonthView: React.FC<MonthViewProps> = ({
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800"
             >
               <option value="ALL">Tutte le tipologie</option>
-              <option value="ORDINARIA">ORDINARIA</option>
-              <option value="X">X · Imprevisto</option>
-              <option value="SI">SI · Ricorrente</option>
+              <option value="ORDINARIA">Ordinaria</option>
+              <option value="X">Imprevisto</option>
+              <option value="SI">Fissa</option>
             </select>
 
             <select
@@ -441,13 +522,13 @@ export const MonthView: React.FC<MonthViewProps> = ({
                   : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
               }`}
             >
-              Rimborsi (−)
+              Rimborsi
             </button>
 
             <button
               type="button"
               onClick={onOpenQuickAdd}
-              className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+              className="hidden items-center gap-1 rounded-xl bg-emerald-600 md:inline-flex px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Aggiungi
@@ -459,8 +540,20 @@ export const MonthView: React.FC<MonthViewProps> = ({
         {filteredRows.length === 0 ? (
           <div className="py-12 text-center">
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Nessun movimento trovato per i filtri selezionati.
+              {monthData.uscite.length === 0
+                ? 'Nessuna spesa in questo mese.'
+                : 'Nessuna spesa corrisponde alla ricerca.'}
             </p>
+            {monthData.uscite.length === 0 && (
+              <button
+                type="button"
+                onClick={onOpenQuickAdd}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Aggiungi la prima
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -568,65 +661,26 @@ export const MonthView: React.FC<MonthViewProps> = ({
               </table>
             </div>
 
-            {/* Mobile Cards */}
-            <div className="space-y-2.5 md:hidden">
-              {filteredRows.map(({ exp, cat, isInv }) => (
-                <article
-                  key={exp.id}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">
-                        {exp.descrizione || (
-                          <span className="italic text-slate-400">Senza descrizione</span>
-                        )}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-                        <span className="text-slate-500 dark:text-slate-400">
-                          {formatDateShort(exp.data)}
-                        </span>
-                        <TipologiaBadge tipologia={exp.tipologia} />
-                        {isInv && (
-                          <span className="rounded bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-teal-600 dark:text-teal-300">
-                            INV
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <p
-                      className={`shrink-0 text-base font-bold tabular-nums ${
-                        exp.importo < 0
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-slate-900 dark:text-slate-100'
-                      }`}
-                    >
-                      {formatCurrency(exp.importo)}
-                    </p>
-                  </div>
-
-                  <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2 dark:border-slate-700/60">
-                    <CategoryBadge categoryName={cat} categories={state.categories} compact />
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => onEditExpense({ monthKey: selectedMonthKey, expense: exp })}
-                        aria-label="Modifica"
-                        className="rounded-lg p-2 text-slate-500 hover:bg-slate-200 dark:text-slate-400 dark:hover:bg-slate-700"
-                      >
-                        <Edit2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteExpense(selectedMonthKey, exp.id)}
-                        aria-label="Elimina"
-                        className="rounded-lg p-2 text-slate-500 hover:bg-rose-500/15 hover:text-rose-500 dark:text-slate-400"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                </article>
+            {/* Telefono: movimenti raggruppati per giorno */}
+            <div className="-mx-2 space-y-3 md:hidden">
+              {dayGroups.map(([day, rows]) => (
+                <section key={day || 'senza-data'}>
+                  <h2 className="flex justify-between px-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    <span className="first-letter:uppercase">{formatDayLabel(day || null, today)}</span>
+                    <span className="tabular-nums">
+                      {formatCurrency(rows.reduce((sum, { exp }) => sum + exp.importo, 0))}
+                    </span>
+                  </h2>
+                  {rows.map(({ exp, cat }) => (
+                    <ExpenseRow
+                      key={exp.id}
+                      expense={exp}
+                      category={cat}
+                      categories={state.categories}
+                      onClick={() => onEditExpense({ monthKey: selectedMonthKey, expense: exp })}
+                    />
+                  ))}
+                </section>
               ))}
             </div>
           </>

@@ -40,10 +40,19 @@ export const DailyBudgetCard: React.FC = () => {
       </h2>
       {expected && !editing ? (
         <BudgetSummary expected={expected} onEdit={() => setEditing(true)} />
+      ) : !editing ? (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+          <p className="min-w-0 flex-1 basis-52 text-sm text-slate-600 dark:text-slate-300">
+            Scopri quanto puoi spendere al giorno: basta dire quando aspetti lo stipendio.
+          </p>
+          <button type="button" onClick={() => setEditing(true)} className={PRIMARY_CLASS}>
+            Imposta la data
+          </button>
+        </div>
       ) : (
         <SalaryForm
           expected={expected}
-          onCancel={expected && (() => setEditing(false))}
+          onCancel={() => setEditing(false)}
           onSave={(stipendioAtteso) => {
             updateSettings({ stipendioAtteso });
             setEditing(false);
@@ -57,7 +66,7 @@ export const DailyBudgetCard: React.FC = () => {
 const SalaryForm: React.FC<{
   expected?: ExpectedSalary;
   onSave: (expected: ExpectedSalary) => void;
-  onCancel?: () => void;
+  onCancel: () => void;
 }> = ({ expected, onSave, onCancel }) => {
   const { state } = useFinance();
   const usualDay = state.settings.giornoStipendio ?? DEFAULT_PAYDAY;
@@ -113,11 +122,9 @@ const SalaryForm: React.FC<{
         <button type="submit" className={PRIMARY_CLASS}>
           Calcola quanto posso spendere
         </button>
-        {onCancel && (
-          <button type="button" onClick={onCancel} className={SECONDARY_CLASS}>
-            Annulla
-          </button>
-        )}
+        <button type="button" onClick={onCancel} className={SECONDARY_CLASS}>
+          Annulla
+        </button>
       </div>
     </form>
   );
