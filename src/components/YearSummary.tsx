@@ -9,7 +9,7 @@ import { formatCurrency, formatPercent, MONTH_NAMES_IT, MONTH_SHORT_IT } from '.
 import { latestReviewYear } from '../utils/yearReview';
 import type { AppTab } from './Layout';
 import { Bars } from './ui/Bars';
-import { Meter } from './ui/Meter';
+import { CategoryMeter } from './ui/CategoryMeter';
 import { TrendLine } from './ui/TrendLine';
 
 interface YearSummaryProps {
@@ -26,7 +26,7 @@ export const YearSummary: React.FC<YearSummaryProps> = ({ onNavigateTab, onOpenY
 
   const months = useMemo(
     () => timeline.orderedMonths.filter((m) => m.year === year),
-    [timeline.orderedMonths, year]
+    [timeline.orderedMonths, year],
   );
   const chosen = months.findIndex((m) => m.monthKey === monthKey);
   const scope = useMemo(() => (chosen >= 0 ? [months[chosen]] : months), [months, chosen]);
@@ -124,60 +124,60 @@ export const YearSummary: React.FC<YearSummaryProps> = ({ onNavigateTab, onOpenY
         </div>
       )}
 
-      <dl className="mt-5 max-w-lg space-y-2 tabular-nums">
-        {rows.map(([label, value, detail]) => (
-          <div
-            key={label}
-            className={`flex justify-between gap-4 ${
-              detail ? 'text-sm text-slate-500 dark:text-slate-400' : ''
-            }`}
-          >
-            <dt className={detail ? 'pl-4' : ''}>{label}</dt>
-            <dd className="shrink-0">{formatCurrency(value)}</dd>
+      <div className="lg:grid lg:grid-cols-2 lg:gap-x-10">
+        <div>
+          <dl className="mt-5 space-y-2 tabular-nums">
+            {rows.map(([label, value, detail]) => (
+              <div
+                key={label}
+                className={`flex justify-between gap-4 ${
+                  detail ? 'text-sm text-slate-500 dark:text-slate-400' : ''
+                }`}
+              >
+                <dt className={detail ? 'pl-4' : ''}>{label}</dt>
+                <dd className="shrink-0">{formatCurrency(value)}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-2 flex flex-wrap">
+            {chosen >= 0 && (
+              <button
+                type="button"
+                onClick={() => onNavigateTab('month', months[chosen].monthKey)}
+                className="btn-2"
+              >
+                Apri i movimenti
+              </button>
+            )}
+            {chosen < 0 && reviewYear !== null && (
+              <button type="button" onClick={() => onOpenYearReview(reviewYear)} className="btn-2">
+                Com&apos;è andato il {reviewYear}
+              </button>
+            )}
+            {debiti > 0 && (
+              <button type="button" onClick={() => onNavigateTab('recurring')} className="btn-2">
+                Gestisci i debiti
+              </button>
+            )}
           </div>
-        ))}
-      </dl>
-      <div className="mt-2 flex flex-wrap">
-        {chosen >= 0 && (
-          <button
-            type="button"
-            onClick={() => onNavigateTab('month', months[chosen].monthKey)}
-            className="btn-2"
-          >
-            Apri i movimenti
-          </button>
-        )}
-        {chosen < 0 && reviewYear !== null && (
-          <button type="button" onClick={() => onOpenYearReview(reviewYear)} className="btn-2">
-            Com&apos;è andato il {reviewYear}
-          </button>
-        )}
-        {debiti > 0 && (
-          <button type="button" onClick={() => onNavigateTab('recurring')} className="btn-2">
-            Gestisci i debiti
-          </button>
-        )}
-      </div>
-
-      {categories.length > 0 && (
-        <>
-          <h3 className="mt-8 text-lg font-medium">Dove sono andati</h3>
-          <ul className="mt-3 grid gap-x-16 gap-y-4 lg:grid-cols-2">
-            {categories.map((c) => (
-              <li key={c.name}>
-                <div className="mb-1.5 flex items-baseline justify-between gap-4">
-                  <span className="min-w-0 truncate">{c.name}</span>
-                  <span className="shrink-0 tabular-nums">{formatCurrency(c.value)}</span>
-                </div>
-                <Meter
+        </div>
+        {categories.length > 0 && (
+          <div>
+            <h3 className="mt-6 text-lg font-medium">Dove sono andati</h3>
+            <ul className="mt-3 space-y-4">
+              {categories.map((c) => (
+                <CategoryMeter
+                  key={c.name}
+                  name={c.name}
                   label={`${c.name}, ${formatPercent(c.percent)} delle uscite`}
                   percent={(c.value / biggest) * 100}
+                  amount={<span className="font-semibold">{formatCurrency(c.value)}</span>}
                 />
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
 
       {chosen < 0 && months.length > 1 && (
         <div className="mt-8">

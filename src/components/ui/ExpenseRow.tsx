@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Expense } from '../../types/finance';
 import { formatCurrency } from '../../utils/formatters';
+import { CategoryIcon } from './CategoryIcon';
 import { SwipeRow } from './SwipeRow';
 import { TipologiaLabel } from './TipologiaLabel';
 
@@ -19,10 +20,11 @@ export const ExpenseRow: React.FC<{
       <button
         type="button"
         onClick={onClick}
-        className="flex w-full items-baseline justify-between gap-4 py-3 text-left"
+        className="flex w-full items-center gap-3 py-2.5 text-left"
       >
-        <span className="min-w-0">
-          <span className="block truncate text-[1.0625rem]">
+        <CategoryIcon name={category} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[1.0625rem] font-medium">
             {expense.descrizione || 'Senza descrizione'}
           </span>
           <span className="flex gap-1 text-sm text-slate-500 dark:text-slate-400">
@@ -33,7 +35,7 @@ export const ExpenseRow: React.FC<{
           </span>
         </span>
         <span
-          className={`shrink-0 text-[1.0625rem] tabular-nums ${
+          className={`shrink-0 text-[1.0625rem] font-semibold tabular-nums ${
             refund ? 'text-emerald-700 dark:text-emerald-400' : ''
           }`}
         >

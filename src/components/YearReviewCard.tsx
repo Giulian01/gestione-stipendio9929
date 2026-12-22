@@ -10,6 +10,7 @@ import {
   monthRanges,
 } from '../utils/yearReview';
 import { ReportDownloadButton } from './ReportPanel';
+import { CategoryIcon } from './ui/CategoryIcon';
 import { Hint } from './ui/Hint';
 import { Delta } from './ui/Delta';
 
@@ -107,11 +108,11 @@ export const YearReviewCard: React.FC<YearReviewCardProps> = ({ year, onSelectYe
         </p>
       )}
 
-      <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4">
+      <dl className="mt-5 grid grid-cols-2 gap-2 lg:grid-cols-4">
         {TOTALS.map((t) => (
-          <div key={t.id}>
+          <div key={t.id} className="rounded-2xl bg-[var(--well)] p-3">
             <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.label}</dt>
-            <dd className="mt-0.5 text-lg font-medium tabular-nums">{formatCurrency(totals[t.id])}</dd>
+            <dd className="mt-0.5 text-xl font-bold tabular-nums">{formatCurrency(totals[t.id])}</dd>
           </div>
         ))}
       </dl>
@@ -158,8 +159,9 @@ export const YearReviewCard: React.FC<YearReviewCardProps> = ({ year, onSelectYe
           <h3 className="text-lg font-medium">Dove sono andati i soldi</h3>
           <ul className="rows mt-2">
             {review.topCategories.slice(0, TOP_CATEGORIES).map((c) => (
-              <li key={c.categoria} className="flex items-center justify-between gap-3 py-2">
-                <span className="min-w-0 truncate">{c.categoria}</span>
+              <li key={c.categoria} className="flex items-center gap-3 py-2">
+                <CategoryIcon name={c.categoria} className="h-9 w-9" />
+                <span className="min-w-0 flex-1 truncate">{c.categoria}</span>
                 <span className="font-medium whitespace-nowrap tabular-nums">
                   {formatCurrency(c.importo)}{' '}
                   <span className="font-normal text-slate-500 dark:text-slate-400">

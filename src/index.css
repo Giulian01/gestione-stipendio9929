@@ -3,7 +3,7 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Bianco, nero e un solo colore, quello scelto. Verde e rosso solo dove dicono qualcosa. */
+/* Fondo neutro e schede: il colore sta negli elementi, mai nello sfondo. */
 @theme static {
   --font-sans: "Host Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
   --text-xs: 0.875rem;
@@ -80,10 +80,13 @@
 
 :root {
   color-scheme: light dark;
-  --bg: #fff;
-  --ink: #0c0c0c;
-  --dim: #696969;
-  --line: #e2e2e2;
+  --bg: #f0f1f1;
+  --card: #fff;
+  --well: #f3f4f4;
+  --track: #e6e7e7;
+  --ink: #141515;
+  --dim: #626565;
+  --line: #e4e5e5;
   --accent: var(--color-brand-700);
   --on-accent: #fff;
   --scrollbar-thumb: light-dark(#c6c6c6, #525252);
@@ -92,10 +95,13 @@
 }
 
 :root.dark {
-  --bg: #000;
-  --ink: #f4f4f4;
-  --dim: #a0a0a0;
-  --line: #2a2a2a;
+  --bg: #121313;
+  --card: #1e1f1f;
+  --well: #292b2b;
+  --track: #383a3a;
+  --ink: #f4f5f5;
+  --dim: #a9acac;
+  --line: #323434;
   --accent: var(--color-brand-400);
   --on-accent: #000;
 }
@@ -124,34 +130,29 @@ body {
   outline-offset: 2px;
 }
 
-/* Nei campi il fuoco si vede già dalla riga sotto, che prende il colore dell'app */
+/* Nei campi il fuoco si vede già dal bordo, che prende il colore dell'app */
 :is(.field, .bare):focus-visible {
   outline: none;
 }
 
 @layer components {
-  /* Sezione: spazio e una linea al posto del riquadro */
   .sec {
-    border-top: 1px solid var(--line);
-    padding-block: 2rem;
+    margin-bottom: 1rem;
+    border-radius: 1.25rem;
+    background: var(--card);
+    padding: 1.25rem;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
   }
   @media (min-width: 64rem) {
-    .col-first > .sec:first-child {
-      border-top: 0;
-      padding-top: 0.5rem;
+    .sec {
+      padding: 1.5rem;
     }
-  }
-  .view-enter > .sec:first-child,
-  .view-enter > :first-child > .sec:first-child,
-  .view-enter > :first-child > :first-child > .sec:first-child {
-    border-top: 0;
-    padding-top: 0.5rem;
   }
 
   .ttl {
-    font-size: 1.375rem;
-    line-height: 1.2;
-    font-weight: 500;
+    font-size: 1.25rem;
+    line-height: 1.25;
+    font-weight: 650;
     letter-spacing: -0.02em;
   }
 
@@ -162,46 +163,44 @@ body {
 
   .field {
     min-height: 2.75rem;
-    border-bottom: 1px solid var(--color-slate-400);
-    border-radius: 0;
-    background: transparent;
-    padding: 0.375rem 0;
+    border: 1px solid transparent;
+    border-radius: 0.75rem;
+    background: var(--well);
+    padding: 0.375rem 0.75rem;
     /* Sotto i 16px l'iPhone ingrandisce la pagina quando si scrive */
     font-size: 1rem;
-    font-weight: 400;
+    font-weight: 500;
     color: var(--ink);
     outline: none;
   }
-  /* La freccia del browser rientra il testo di 4px: questa lo lascia in riga con il resto */
   select.field {
     appearance: none;
-    padding-right: 1.375rem;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23808080' stroke-width='1.5'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E")
-      right center / 0.75rem no-repeat;
+    padding-right: 2rem;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23808080' stroke-width='1.75'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E")
+      right 0.75rem center / 0.75rem no-repeat var(--well);
     text-overflow: ellipsis;
-  }
-  input[type='checkbox'] {
-    width: 1.125rem;
-    height: 1.125rem;
-    flex-shrink: 0;
   }
   .field:focus {
     border-color: var(--accent);
-    box-shadow: 0 1px 0 var(--accent);
   }
   .field[aria-invalid="true"] {
     border-color: var(--color-rose-600);
   }
   .field-big {
     height: 4.5rem;
-    font-size: 3.25rem;
-    font-weight: 300;
+    font-size: 2.75rem;
+    font-weight: 700;
     letter-spacing: -0.04em;
   }
   .field option,
   .field optgroup {
-    background: var(--bg);
+    background: var(--card);
     color: var(--ink);
+  }
+  input[type='checkbox'] {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
   }
 
   .btn,
@@ -211,54 +210,65 @@ body {
     align-items: center;
     justify-content: center;
     gap: 0.375rem;
+    border-radius: 0.875rem;
     font-size: 1rem;
-    font-weight: 500;
+    font-weight: 600;
+    transition: transform 120ms;
   }
   .btn {
-    border-radius: 0.375rem;
     background: var(--accent);
     color: var(--on-accent);
     padding-inline: 1.125rem;
-    transition: transform 120ms;
   }
-  .btn:active {
+  .btn-2 {
+    margin: 0.25rem 0.5rem 0.25rem 0;
+    background: var(--well);
+    padding: 0.375rem 0.875rem;
+  }
+  .btn:active,
+  .btn-2:active {
     transform: scale(0.97);
+  }
+  .btn-2:hover {
+    background: var(--track);
   }
   .btn-danger {
     background: var(--color-rose-700);
     color: #fff;
   }
-  .btn-2,
-  .link {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.3em;
-  }
-  .btn-2 {
-    margin-inline-end: 1.125rem;
-  }
-  .btn-2:hover,
-  .link:hover {
-    text-decoration-thickness: 2px;
-  }
   .btn:disabled,
   .btn-2:disabled {
     opacity: 0.4;
   }
+  .link {
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .link.hint {
+    font-weight: 500;
+    color: var(--dim);
+  }
+  .link:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 
-  /* Scelta tra poche voci: quella attiva è sottolineata nel colore dell'app */
+  /* Scelta tra poche voci */
   .opt {
     min-height: 2.75rem;
-    border-bottom: 2px solid transparent;
+    border-radius: 0.75rem;
+    background: var(--well);
+    padding-inline: 0.875rem;
     font-size: 1rem;
-    color: var(--dim);
-    transition: color 150ms, border-color 150ms;
-  }
-  .opt[aria-pressed="true"],
-  .opt[aria-current="page"] {
-    border-color: var(--accent);
-    color: var(--ink);
     font-weight: 500;
+    transition: background-color 150ms, color 150ms;
+  }
+  .opt:hover {
+    background: var(--track);
+  }
+  .opt[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
   .rows > * {
@@ -270,20 +280,17 @@ body {
 
   .bar {
     display: block;
-    height: 2px;
-    background: var(--line);
+    height: 0.625rem;
+    overflow: hidden;
+    border-radius: 1rem;
+    background: var(--track);
   }
   .bar > * {
     display: block;
     height: 100%;
-    background: var(--ink);
+    border-radius: 1rem;
+    background: var(--accent);
     transition: width 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
-  .note {
-    border-left: 0;
-    padding-block: 0.25rem;
-    font-size: 0.9375rem;
   }
 }
 
@@ -317,6 +324,11 @@ p, li {
 
   .digit-strip {
     transition: transform 520ms cubic-bezier(0.2, 0.9, 0.2, 1);
+  }
+
+  .ring-parts > circle {
+    transition: stroke-dasharray 600ms cubic-bezier(0.2, 0.9, 0.2, 1), stroke-dashoffset 600ms
+      cubic-bezier(0.2, 0.9, 0.2, 1);
   }
 }
 

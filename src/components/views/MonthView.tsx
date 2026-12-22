@@ -1,10 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import {
-    ChevronLeft,
-  ChevronRight,
-  Edit2,
-          Trash2,
-} from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Edit2, Trash2 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import type { Expense, TipologiaSpesa } from '../../types/finance';
 import {
@@ -12,6 +7,7 @@ import {
   getCurrentMonthKey,
   getEffectiveCategory,
   getMissingRecurringForMonth,
+  getRecurringDate,
   isInvestmentExpense,
   makeMonthKey,
   toLocalIsoDate,
@@ -27,17 +23,22 @@ import {
   MONTH_NAMES_IT,
   MONTH_SHORT_IT,
 } from '../../utils/formatters';
+import { categoryLook } from '../../utils/categoryStyle';
 import { parseAmount } from '../../utils/amount';
 import { AmountInput } from '../ui/AmountInput';
 import { TipologiaLabel } from '../ui/TipologiaLabel';
 import { ExpenseRow } from '../ui/ExpenseRow';
 import { ModalDialog } from '../ui/ModalDialog';
-import { Bars } from '../ui/Bars';
+import { CategoryCard } from '../CategoryCard';
+import { CuriositaCard } from '../CuriositaCard';
+import { CategoryIcon } from '../ui/CategoryIcon';
+import { MonthCalendar } from '../ui/MonthCalendar';
 import { Hint } from '../ui/Hint';
 import { RollingAmount } from '../ui/RollingAmount';
 import type { QuickAddEditTarget } from '../QuickAddModal';
 
-const ARROW_CLASS = 'inline-flex h-12 w-12 items-center justify-center';
+const ARROW_CLASS =
+  'inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--well)] hover:bg-[var(--track)]';
 
 interface MonthViewProps {
   selectedMonthKey: string;
@@ -72,7 +73,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [onlyInv, setOnlyInv] = useState(false);
   const [onlyRefunds, setOnlyRefunds] = useState(false);
-  /** Giorno toccato nel grafico; null = tutto il mese. */
+  /** Giorno toccato nel calendario; null = tutto il mese. */
   const [day, setDay] = useState<number | null>(null);
 
   const [extraModalOpen, setExtraModalOpen] = useState(false);
@@ -87,7 +88,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
 
   const missingRecurring = useMemo(
     () => getMissingRecurringForMonth(monthData, state.recurring),
-    [monthData, state.recurring]
+    [monthData, state.recurring],
   );
 
   const handleSelectMonth = (year: number, month: number) => {
@@ -114,7 +115,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
     setToastMsg(
       count > 0
         ? `Spese fisse aggiunte a ${MONTH_NAMES_IT[selMonth - 1].toLowerCase()}: ${count}.`
-        : 'Tutte le spese fisse attive sono già presenti in questo mese.'
+        : 'Tutte le spese fisse attive sono già presenti in questo mese.',
     );
     setTimeout(() => setToastMsg(null), 4000);
   };
@@ -130,7 +131,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
       const text = `${exp.descrizione || 'senza descrizione'} ${cat}`.toLowerCase();
       return text.includes(query);
     },
-    [query, typeFilter, catFilter, onlyInv, onlyRefunds]
+    [query, typeFilter, catFilter, onlyInv, onlyRefunds],
   );
 
   // La ricerca guarda anche gli altri mesi, dal più recente
@@ -144,7 +145,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
         rows: m.uscite
           .map((exp) => ({ exp, cat: getEffectiveCategory(exp, state.keywordRules) }))
           .filter(({ exp, cat }) =>
-            matchesFilters(exp, cat, isInvestmentExpense(exp, state.keywordRules))
+            matchesFilters(exp, cat, isInvestmentExpense(exp, state.keywordRules)),
           ),
       }))
       .filter((m) => m.rows.length > 0);
@@ -170,13 +171,16 @@ export const MonthView: React.FC<MonthViewProps> = ({
       rowsWithRunning.filter(
         ({ exp, cat, isInv }) =>
           matchesFilters(exp, cat, isInv) &&
-          (day === null || exp.data === `${selectedMonthKey}-${String(day).padStart(2, '0')}`)
+          (day === null || exp.data === `${selectedMonthKey}-${String(day).padStart(2, '0')}`),
       ),
-    [rowsWithRunning, matchesFilters, day, selectedMonthKey]
+    [rowsWithRunning, matchesFilters, day, selectedMonthKey],
   );
 
   const activeFilters =
-    Number(typeFilter !== 'ALL') + Number(catFilter !== 'ALL') + Number(onlyInv) + Number(onlyRefunds);
+    Number(typeFilter !== 'ALL') +
+    Number(catFilter !== 'ALL') +
+    Number(onlyInv) +
+    Number(onlyRefunds);
 
   // Dal giorno più recente; in fondo i movimenti senza data
   const dayGroups = useMemo(() => {
@@ -216,232 +220,262 @@ export const MonthView: React.FC<MonthViewProps> = ({
 
   const past = selectedMonthKey < getCurrentMonthKey();
   const dayCount = new Date(selYear, selMonth, 0).getDate();
-  const spentByDay = Array.from({ length: dayCount }, (_, i) =>
-    monthData.uscite
-      .filter((u) => u.importo > 0 && u.data === `${selectedMonthKey}-${String(i + 1).padStart(2, '0')}`)
-      .reduce((sum, u) => sum + u.importo, 0)
-  );
+  const isCurrent = selectedMonthKey === getCurrentMonthKey();
+  const days = Array.from({ length: dayCount }, (_, i) => {
+    const date = `${selectedMonthKey}-${String(i + 1).padStart(2, '0')}`;
+    const byCategory = new Map<string, number>();
+    for (const { exp, cat } of rowsWithRunning) {
+      if (exp.data === date && exp.importo > 0)
+        byCategory.set(cat, (byCategory.get(cat) ?? 0) + exp.importo);
+    }
+    const main = [...byCategory].sort((a, b) => b[1] - a[1])[0];
+    return {
+      spent: [...byCategory.values()].reduce((sum, v) => sum + v, 0),
+      color: main && categoryLook(state.categories, main[0]).colore,
+      upcoming: isCurrent
+        ? missingRecurring
+            .filter((rec) => getRecurringDate(monthData, rec) === date)
+            .reduce((sum, rec) => sum + rec.importo, 0)
+        : 0,
+    };
+  });
   const dayLabel = (d: number) =>
     formatDayMonth(`${selectedMonthKey}-${String(d).padStart(2, '0')}`);
 
   return (
     <div>
-      <section className="sec">
-        <div className="flex items-center justify-between">
-          <h1>
-            <button
-              type="button"
-              onClick={() => setPickerOpen((v) => !v)}
-              aria-expanded={pickerOpen}
-              className="ttl link"
-            >
-              {MONTH_NAMES_IT[selMonth - 1]} {selYear}
-            </button>
-          </h1>
-          <div className="-mr-3 flex">
-            <button
-              type="button"
-              onClick={() => handleShiftMonth(-1)}
-              aria-label="Mese precedente"
-              className={ARROW_CLASS}
-            >
-              <ChevronLeft className="h-6 w-6" strokeWidth={1.5} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleShiftMonth(1)}
-              aria-label="Mese successivo"
-              className={ARROW_CLASS}
-            >
-              <ChevronRight className="h-6 w-6" strokeWidth={1.5} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        {pickerOpen && (
-          <div className="mt-2 mb-4">
-            <div className="flex items-center justify-between gap-2">
-              <select
-                aria-label="Anno movimenti"
-                value={selYear}
-                onChange={(e) => handleSelectMonth(Number(e.target.value), selMonth)}
-                className="field"
+      <div className="lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start lg:gap-x-4">
+        <section className="sec">
+          <div className="flex items-center justify-between">
+            <h1>
+              <button
+                type="button"
+                onClick={() => setPickerOpen((v) => !v)}
+                aria-expanded={pickerOpen}
+                className="ttl flex items-center gap-1.5"
               >
-                {Array.from(new Set([...timeline.yearsAvailable, selYear, selYear + 1]))
-                  .sort((a, b) => a - b)
-                  .map((y) => (
-                    <option key={y} value={y}>
-                      {y}
-                    </option>
-                  ))}
-              </select>
-              {selectedMonthKey !== getCurrentMonthKey() && (
-                <button type="button" onClick={handleGoToCurrent} className="link min-h-11">
-                  Torna a oggi
-                </button>
-              )}
-            </div>
-            <div className="mt-2 grid grid-cols-4 justify-items-start gap-x-4 sm:grid-cols-6 md:grid-cols-12">
-              {MONTH_SHORT_IT.map((label, idx) => {
-                const mKey = makeMonthKey(selYear, idx + 1);
-                const hasData = Boolean(
-                  state.months[mKey]?.uscite.length || state.months[mKey]?.bustaPaga
-                );
-                return (
-                  <button
-                    key={mKey}
-                    type="button"
-                    onClick={() => {
-                      handleSelectMonth(selYear, idx + 1);
-                      setPickerOpen(false);
-                    }}
-                    aria-pressed={mKey === selectedMonthKey}
-                    className={`opt ${hasData ? '' : 'opacity-60'}`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <div className="mt-3">
-          <RollingAmount
-            value={saldoFinale}
-            maxRem={6.5}
-            className={saldoFinale < 0 ? 'text-rose-600 dark:text-rose-400' : ''}
-          />
-          <p className="text-lg text-slate-500 dark:text-slate-400">
-            {past ? 'rimasti sul conto a fine mese' : 'ti restano sul conto'}
-          </p>
-        </div>
-
-        <div className="mt-6">
-          <Bars
-            items={spentByDay.map((value, i) => ({
-              key: String(i + 1),
-              value,
-              label: [1, 8, 15, 22, dayCount].includes(i + 1) ? String(i + 1) : undefined,
-            }))}
-            height={130}
-            label="Scegli un giorno"
-            describe={(i) => `${dayLabel(i + 1)}, spesi ${formatCurrency(spentByDay[i])}`}
-            selected={day === null ? null : day - 1}
-            onSelect={(i) => setDay(i + 1)}
-          />
-        </div>
-
-        <p className="mt-4 text-lg tabular-nums">
-          Hai speso {formatCurrency(usciteNette)}{' '}
-          <span className="text-slate-500 dark:text-slate-400">
-            in {formatMonthLabel(selectedMonthKey).toLowerCase()}
-          </span>
-        </p>
-
-        {missingRecurring.length > 0 && (
-          <button type="button" onClick={handleGenerateRecurring} className="btn-2 mt-3">
-            {missingRecurring.length === 1
-              ? 'Aggiungi 1 spesa fissa che manca'
-              : `Aggiungi ${missingRecurring.length} spese fisse che mancano`}
-          </button>
-        )}
-        {toastMsg && (
-          <p role="status" className="hint mt-3">
-            {toastMsg}
-          </p>
-        )}
-
-        <details className="mt-3">
-          <summary className="link min-h-11 cursor-pointer py-2.5">Entrate e dettagli</summary>
-          <div className="grid gap-x-16 gap-y-6 pt-3 md:grid-cols-2">
-            <div>
-              <div className="grid grid-cols-2 gap-6">
-                <label htmlFor="m-busta" className="hint block">
-                  Busta paga (€)
-                  <AmountInput
-                    id="m-busta"
-                    value={monthData.bustaPaga}
-                    onChange={(bustaPaga) => updateMonthIncome(selectedMonthKey, { bustaPaga })}
-                    className="field w-full tabular-nums"
-                  />
-                </label>
-                <label htmlFor="m-paghetta" className="hint block">
-                  Paghetta (€)
-                  <AmountInput
-                    id="m-paghetta"
-                    value={monthData.paghetta}
-                    onChange={(paghetta) => updateMonthIncome(selectedMonthKey, { paghetta })}
-                    className="field w-full tabular-nums"
-                  />
-                </label>
-              </div>
-              {monthData.altreEntrate.length > 0 && (
-                <ul className="mt-3 tabular-nums">
-                  {monthData.altreEntrate.map((inc) => (
-                    <li key={inc.id} className="flex items-center justify-between gap-3">
-                      <span className="min-w-0 truncate">
-                        {inc.descrizione}
-                        {inc.data && <span className="hint"> {formatDateShort(inc.data)}</span>}
-                      </span>
-                      <span className="ml-auto shrink-0 text-emerald-700 dark:text-emerald-400">
-                        +{formatCurrency(inc.importo)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => deleteExtraIncome(selectedMonthKey, inc.id)}
-                        aria-label={`Elimina ${inc.descrizione}`}
-                        className="link hint min-h-11"
-                      >
-                        Elimina
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <button type="button" onClick={() => setExtraModalOpen(true)} className="btn-2 mt-2">
-                Altra entrata
+                {MONTH_NAMES_IT[selMonth - 1]} {selYear}
+                <ChevronDown
+                  className={`h-5 w-5 transition-transform ${pickerOpen ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+            </h1>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => handleShiftMonth(-1)}
+                aria-label="Mese precedente"
+                className={ARROW_CLASS}
+              >
+                <ChevronLeft className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleShiftMonth(1)}
+                aria-label="Mese successivo"
+                className={ARROW_CLASS}
+              >
+                <ChevronRight className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <div className="tabular-nums">
-              <dl className="space-y-2">
-                {(
-                  [
-                    ['Saldo dal mese prima', saldoIniziale],
-                    ['Entrate del mese', entrate],
-                    [
-                      `Correzione per ripartire dal saldo del ${formatDateFull(state.settings.ripartenza?.data ?? null)}`,
-                      computed?.rettifica ?? 0,
-                    ],
-                    ['Spese ordinarie', 0 - (computed?.usciteOrdinarie ?? 0)],
-                    ['Imprevisti', 0 - (computed?.usciteImprevisti ?? 0)],
-                    ['Spese fisse', 0 - (computed?.usciteRicorrenti ?? 0)],
-                  ] as const
-                ).map(
-                  ([label, value]) =>
-                    value !== 0 && (
-                      <div key={label} className="flex justify-between gap-4">
-                        <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
-                        <dd className="shrink-0">{formatCurrency(value)}</dd>
-                      </div>
-                    )
+          </div>
+
+          {pickerOpen && (
+            <div className="mt-2 mb-4">
+              <div className="flex items-center justify-between gap-2">
+                <select
+                  aria-label="Anno movimenti"
+                  value={selYear}
+                  onChange={(e) => handleSelectMonth(Number(e.target.value), selMonth)}
+                  className="field"
+                >
+                  {Array.from(new Set([...timeline.yearsAvailable, selYear, selYear + 1]))
+                    .sort((a, b) => a - b)
+                    .map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                </select>
+                {selectedMonthKey !== getCurrentMonthKey() && (
+                  <button type="button" onClick={handleGoToCurrent} className="link min-h-11">
+                    Torna a oggi
+                  </button>
                 )}
-                <div className="flex justify-between gap-4 border-t border-[var(--ink)] pt-2 font-medium">
-                  <dt>{past ? 'Rimasti sul conto' : 'Ti restano sul conto'}</dt>
-                  <dd className="shrink-0">{formatCurrency(saldoFinale)}</dd>
-                </div>
-              </dl>
-              {invMese !== 0 && (
-                <p className="hint mt-3">
-                  Tra le spese ci sono {formatCurrency(invMese)} investiti: al{' '}
-                  {formatPercent(state.settings.tassoAnnuoPercent, 2)} renderebbero circa{' '}
-                  {formatCurrency(rendMensile)} al mese.
-                </p>
-              )}
+              </div>
+              <div className="mt-2 grid grid-cols-4 gap-1.5 sm:grid-cols-6">
+                {MONTH_SHORT_IT.map((label, idx) => {
+                  const mKey = makeMonthKey(selYear, idx + 1);
+                  const hasData = Boolean(
+                    state.months[mKey]?.uscite.length || state.months[mKey]?.bustaPaga,
+                  );
+                  return (
+                    <button
+                      key={mKey}
+                      type="button"
+                      onClick={() => {
+                        handleSelectMonth(selYear, idx + 1);
+                        setPickerOpen(false);
+                      }}
+                      aria-pressed={mKey === selectedMonthKey}
+                      className={`opt ${hasData ? '' : 'opacity-60'}`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="mt-4 grid grid-cols-[1.25fr_1fr] gap-x-6">
+            <div>
+              <RollingAmount
+                value={saldoFinale}
+                maxRem={3.5}
+                className={saldoFinale < 0 ? 'text-rose-600 dark:text-rose-400' : ''}
+              />
+              <p className="text-[var(--dim)]">
+                {past ? 'rimasti sul conto a fine mese' : 'ti restano sul conto'}
+              </p>
+            </div>
+            <div className="self-end">
+              <RollingAmount value={usciteNette} maxRem={2.25} />
+              <p className="text-[var(--dim)]">
+                spesi in {MONTH_NAMES_IT[selMonth - 1].toLowerCase()}
+              </p>
             </div>
           </div>
-        </details>
-      </section>
+
+          <div className="mt-5">
+            <MonthCalendar
+              monthKey={selectedMonthKey}
+              days={days}
+              today={today}
+              payday={state.settings.stipendioAtteso?.data}
+              selected={day}
+              onSelect={setDay}
+            />
+          </div>
+          <Hint id="calendario" className="mt-3">
+            Ogni giorno ha il colore della categoria in cui hai speso di più. Tratteggiate le spese
+            in arrivo. Tocca un giorno per vedere solo le sue.
+          </Hint>
+
+          {missingRecurring.length > 0 && (
+            <button type="button" onClick={handleGenerateRecurring} className="btn-2 mt-3">
+              {missingRecurring.length === 1
+                ? 'Aggiungi 1 spesa fissa che manca'
+                : `Aggiungi ${missingRecurring.length} spese fisse che mancano`}
+            </button>
+          )}
+          {toastMsg && (
+            <p role="status" className="hint mt-3">
+              {toastMsg}
+            </p>
+          )}
+
+          <details className="mt-3">
+            <summary className="link min-h-11 cursor-pointer py-2.5">Entrate e dettagli</summary>
+            <div className="grid gap-x-16 gap-y-6 pt-3 md:grid-cols-2">
+              <div>
+                <div className="grid grid-cols-2 gap-6">
+                  <label htmlFor="m-busta" className="hint block">
+                    Busta paga (€)
+                    <AmountInput
+                      id="m-busta"
+                      value={monthData.bustaPaga}
+                      onChange={(bustaPaga) => updateMonthIncome(selectedMonthKey, { bustaPaga })}
+                      className="field w-full tabular-nums"
+                    />
+                  </label>
+                  <label htmlFor="m-paghetta" className="hint block">
+                    Paghetta (€)
+                    <AmountInput
+                      id="m-paghetta"
+                      value={monthData.paghetta}
+                      onChange={(paghetta) => updateMonthIncome(selectedMonthKey, { paghetta })}
+                      className="field w-full tabular-nums"
+                    />
+                  </label>
+                </div>
+                {monthData.altreEntrate.length > 0 && (
+                  <ul className="mt-3 tabular-nums">
+                    {monthData.altreEntrate.map((inc) => (
+                      <li key={inc.id} className="flex items-center justify-between gap-3">
+                        <span className="min-w-0 truncate">
+                          {inc.descrizione}
+                          {inc.data && <span className="hint"> {formatDateShort(inc.data)}</span>}
+                        </span>
+                        <span className="ml-auto shrink-0 text-emerald-700 dark:text-emerald-400">
+                          +{formatCurrency(inc.importo)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => deleteExtraIncome(selectedMonthKey, inc.id)}
+                          aria-label={`Elimina ${inc.descrizione}`}
+                          className="link hint min-h-11"
+                        >
+                          Elimina
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setExtraModalOpen(true)}
+                  className="btn-2 mt-2"
+                >
+                  Altra entrata
+                </button>
+              </div>
+              <div className="tabular-nums">
+                <dl className="space-y-2">
+                  {(
+                    [
+                      ['Saldo dal mese prima', saldoIniziale],
+                      ['Entrate del mese', entrate],
+                      [
+                        `Correzione per ripartire dal saldo del ${formatDateFull(state.settings.ripartenza?.data ?? null)}`,
+                        computed?.rettifica ?? 0,
+                      ],
+                      ['Spese ordinarie', 0 - (computed?.usciteOrdinarie ?? 0)],
+                      ['Imprevisti', 0 - (computed?.usciteImprevisti ?? 0)],
+                      ['Spese fisse', 0 - (computed?.usciteRicorrenti ?? 0)],
+                    ] as const
+                  ).map(
+                    ([label, value]) =>
+                      value !== 0 && (
+                        <div key={label} className="flex justify-between gap-4">
+                          <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
+                          <dd className="shrink-0">{formatCurrency(value)}</dd>
+                        </div>
+                      ),
+                  )}
+                  <div className="flex justify-between gap-4 border-t border-[var(--line)] pt-2 font-bold">
+                    <dt>{past ? 'Rimasti sul conto' : 'Ti restano sul conto'}</dt>
+                    <dd className="shrink-0">{formatCurrency(saldoFinale)}</dd>
+                  </div>
+                </dl>
+                {invMese !== 0 && (
+                  <p className="hint mt-3">
+                    Tra le spese ci sono {formatCurrency(invMese)} investiti: al{' '}
+                    {formatPercent(state.settings.tassoAnnuoPercent, 2)} renderebbero circa{' '}
+                    {formatCurrency(rendMensile)} al mese.
+                  </p>
+                )}
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <div>
+          <CuriositaCard key={selectedMonthKey} posto="mese" monthKeys={[selectedMonthKey]} />
+          <CategoryCard key={`c-${selectedMonthKey}`} monthKey={selectedMonthKey} />
+        </div>
+      </div>
 
       <section className="sec">
         <div className="flex items-baseline justify-between gap-3">
@@ -452,7 +486,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
             </button>
           )}
         </div>
-        <div className="mt-2 mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+        <div className="mt-2 mb-4 flex flex-wrap items-center gap-2">
           <input
             type="search"
             placeholder="Cerca in tutti i mesi"
@@ -465,12 +499,12 @@ export const MonthView: React.FC<MonthViewProps> = ({
             type="button"
             onClick={() => setFiltersOpen((v) => !v)}
             aria-expanded={filtersOpen}
-            className="link min-h-11"
+            className="opt"
           >
             Filtri{activeFilters > 0 ? ` (${activeFilters})` : ''}
           </button>
           {filtersOpen && (
-            <div className="flex w-full flex-wrap items-center gap-x-6 gap-y-2">
+            <div className="flex w-full flex-wrap items-center gap-2">
               <select
                 aria-label="Filtra tipologia"
                 value={typeFilter}
@@ -524,11 +558,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                 : `Nessuna spesa trovata in ${formatMonthLabel(selectedMonthKey)}.`}
             </p>
             {monthData.uscite.length === 0 && (
-              <button
-                type="button"
-                onClick={onOpenQuickAdd}
-                className="btn mt-3"
-              >
+              <button type="button" onClick={onOpenQuickAdd} className="btn mt-3">
                 Aggiungi la prima
               </button>
             )}
@@ -555,10 +585,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                 </thead>
                 <tbody className="[&_td]:border-t [&_td]:border-[var(--line)] [&_th]:border-t [&_th]:border-[var(--line)]">
                   {filteredRows.map(({ exp, cat, isInv, running }) => (
-                    <tr
-                      key={exp.id}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-900"
-                    >
+                    <tr key={exp.id} className="hover:bg-[var(--well)]">
                       <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">
                         {formatDateShort(exp.data)}
                       </td>
@@ -579,23 +606,26 @@ export const MonthView: React.FC<MonthViewProps> = ({
                           )}
                         </div>
                       </td>
-                      <td className="px-3 py-2.5">
-                        <select
-                          aria-label={`Categoria per ${exp.descrizione || 'movimento'}`}
-                          value={exp.catManuale ?? ''}
-                          onChange={(e) => {
-                            const val = e.target.value || null;
-                            updateExpense(selectedMonthKey, exp.id, { catManuale: val });
-                          }}
-                          className="field max-w-[200px] border-transparent hover:border-slate-400"
-                        >
-                          <option value="">Auto: {cat}</option>
-                          {state.categories.map((c) => (
-                            <option key={c.id} value={c.nome}>
-                              {c.nome}
-                            </option>
-                          ))}
-                        </select>
+                      <td className="px-3 py-1.5">
+                        <div className="flex items-center gap-2">
+                          <CategoryIcon name={cat} className="h-8 w-8" />
+                          <select
+                            aria-label={`Categoria per ${exp.descrizione || 'movimento'}`}
+                            value={exp.catManuale ?? ''}
+                            onChange={(e) => {
+                              const val = e.target.value || null;
+                              updateExpense(selectedMonthKey, exp.id, { catManuale: val });
+                            }}
+                            className="field max-w-[220px] bg-transparent! hover:border-[var(--dim)]"
+                          >
+                            <option value="">Auto: {cat}</option>
+                            {state.categories.map((c) => (
+                              <option key={c.id} value={c.nome}>
+                                {c.nome}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5">
                         <TipologiaLabel tipologia={exp.tipologia} />
@@ -616,7 +646,9 @@ export const MonthView: React.FC<MonthViewProps> = ({
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => onEditExpense({ monthKey: selectedMonthKey, expense: exp })}
+                            onClick={() =>
+                              onEditExpense({ monthKey: selectedMonthKey, expense: exp })
+                            }
                             aria-label={`Modifica ${exp.descrizione || 'movimento'}`}
                             className="rounded-md p-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
                           >
@@ -646,7 +678,9 @@ export const MonthView: React.FC<MonthViewProps> = ({
               {dayGroups.map(([day, rows]) => (
                 <section key={day || 'senza-data'}>
                   <h2 className="hint flex justify-between border-b border-[var(--line)] pb-1.5">
-                    <span className="first-letter:uppercase">{formatDayLabel(day || null, today)}</span>
+                    <span className="first-letter:uppercase">
+                      {formatDayLabel(day || null, today)}
+                    </span>
                     <span className="tabular-nums">
                       {formatCurrency(rows.reduce((sum, { exp }) => sum + exp.importo, 0))}
                     </span>
@@ -668,10 +702,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
       </section>
 
       {otherMonths.length > 0 && (
-        <section
-          aria-labelledby="other-months-title"
-          className="sec space-y-3"
-        >
+        <section aria-labelledby="other-months-title" className="sec space-y-3">
           <h2 id="other-months-title" className="ttl">
             Trovate negli altri mesi ({otherMonths.reduce((sum, m) => sum + m.rows.length, 0)})
           </h2>
@@ -752,17 +783,10 @@ export const MonthView: React.FC<MonthViewProps> = ({
             </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setExtraModalOpen(false)}
-              className="btn-2"
-            >
+            <button type="button" onClick={() => setExtraModalOpen(false)} className="btn-2">
               Annulla
             </button>
-            <button
-              type="submit"
-              className="btn"
-            >
+            <button type="submit" className="btn">
               Aggiungi entrata
             </button>
           </div>

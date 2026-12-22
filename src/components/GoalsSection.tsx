@@ -46,7 +46,7 @@ export const GoalsSection: React.FC = () => {
           <Hint id="obiettivi">
             Sono ancora nel saldo, ma non in quanto puoi spendere al giorno.
           </Hint>
-          <ul className="mt-5 grid grid-cols-1 gap-x-16 gap-y-8 md:grid-cols-2">
+          <ul className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
             {goals.map((goal) => (
               <GoalRow key={goal.id} goal={goal} onOpen={setDialog} />
             ))}
@@ -89,15 +89,15 @@ const GoalRow: React.FC<{ goal: GoalItem; onOpen: (dialog: Dialog) => void }> = 
   const percent = Math.max(0, Math.min(100, (saved / goal.obiettivo) * 100));
 
   return (
-    <li>
+    <li className="rounded-2xl bg-[var(--well)] p-4 [&_.btn-2]:bg-[var(--card)]">
       <div className="mb-2 flex items-baseline justify-between gap-4">
-        <span className="min-w-0 truncate text-[1.0625rem]">{goal.nome}</span>
+        <span className="min-w-0 truncate text-[1.0625rem] font-semibold">{goal.nome}</span>
         <span className="shrink-0 tabular-nums">
           {formatCurrency(saved)}{' '}
           <span className="hint">di {formatCurrency(goal.obiettivo)}</span>
         </span>
       </div>
-      <Meter label={`Obiettivo ${goal.nome}`} percent={percent} />
+      <Meter label={`Obiettivo ${goal.nome}`} percent={percent} color="#38bdf8" />
 
       <div className="hint mt-2 tabular-nums">
         {missing === 0 ? (

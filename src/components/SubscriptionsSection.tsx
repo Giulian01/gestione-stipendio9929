@@ -9,6 +9,7 @@ import {
   subscriptionChoice,
   type SubscriptionCost,
 } from '../utils/subscriptions';
+import { CategoryIcon } from './ui/CategoryIcon';
 import { Hint } from './ui/Hint';
 import { ModalDialog } from './ui/ModalDialog';
 
@@ -50,7 +51,7 @@ export const SubscriptionsSection: React.FC = () => {
         </p>
       ) : (
         <>
-          <div className="mt-3 grid grid-cols-1 gap-x-10 gap-y-4 sm:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
             <Total label="Costo in un anno" value={report.annuo} note={`${formatCurrency(report.annuo / 12)} al mese in media`} />
             <Total
               label="Aumenti nell'ultimo anno"
@@ -123,9 +124,9 @@ const Total: React.FC<{ label: string; value: number; note: string; warn?: boole
   note,
   warn,
 }) => (
-  <div className="tabular-nums">
+  <div className="rounded-2xl bg-[var(--well)] p-3 tabular-nums">
     <p className="hint">{label}</p>
-    <p className="text-xl">{formatCurrency(value)}</p>
+    <p className="text-xl font-bold">{formatCurrency(value)}</p>
     <p className={warn ? 'text-sm text-amber-700 dark:text-amber-300' : 'hint'}>{note}</p>
   </div>
 );
@@ -137,14 +138,15 @@ const SubscriptionRow: React.FC<{ item: SubscriptionCost }> = ({ item }) => {
 
   return (
     <li className="space-y-2 py-3">
-      <div className={`flex items-start justify-between gap-3 ${annuo === 0 ? 'opacity-60' : ''}`}>
-        <div className="min-w-0">
-          <strong className="block truncate text-[1.0625rem] font-normal">{rec.descrizione}</strong>
+      <div className={`flex items-center gap-3 ${annuo === 0 ? 'opacity-60' : ''}`}>
+        <CategoryIcon name={rec.categoria} />
+        <div className="min-w-0 flex-1">
+          <strong className="block truncate text-[1.0625rem] font-medium">{rec.descrizione}</strong>
           <span className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
             {formatCurrency(rec.importo)} {label}
           </span>
         </div>
-        <span className="shrink-0 text-right text-[1.0625rem] tabular-nums">
+        <span className="shrink-0 text-right text-[1.0625rem] font-semibold tabular-nums">
           {annuo > 0 ? (
             <>
               {formatCurrency(annuo)}

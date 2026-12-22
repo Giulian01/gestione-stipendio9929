@@ -4,7 +4,7 @@ import { formatCurrency, formatNumber } from '../../utils/formatters';
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 const LINE = 1.1;
 /** Larghezze in em, abbondanti, per far stare la cifra nello spazio che ha. */
-const DIGIT_WIDTH = 0.62;
+const DIGIT_WIDTH = 0.65;
 const SEPARATOR_WIDTH = 0.3;
 const CENTS_SCALE = 0.36;
 
@@ -47,22 +47,20 @@ function widthInEm(value: number): number {
 export const RollingAmount: React.FC<{
   value: number;
   maxRem: number;
-  /** Importo che decide l'altezza, se quello mostrato cambia sotto il dito. */
-  restValue?: number;
+  center?: boolean;
   className?: string;
-}> = ({ value, maxRem, restValue = value, className = '' }) => {
+}> = ({ value, maxRem, center = false, className = '' }) => {
   const [whole, cents] = formatNumber(Math.abs(value)).split(',');
-  const size = (widest: number) => `min(${maxRem}rem, ${(100 / widest).toFixed(1)}cqw)`;
-  const restWidth = widthInEm(restValue);
+  const size = `min(${maxRem}rem, ${(100 / widthInEm(value)).toFixed(1)}cqw)`;
 
   return (
     <div className={`@container ${className}`}>
       <span className="sr-only">{formatCurrency(value)}</span>
-      <div className="flex items-end" style={{ height: `calc(${LINE} * ${size(restWidth)})` }}>
+      <div className={`flex ${center ? 'justify-center' : ''}`}>
         <span
           aria-hidden="true"
-          className="-ml-[0.04em] flex items-start font-light tracking-[-0.045em] whitespace-nowrap tabular-nums"
-          style={{ fontSize: size(Math.max(restWidth, widthInEm(value))), lineHeight: LINE }}
+          className="-ml-[0.04em] flex items-start font-bold tracking-[-0.045em] whitespace-nowrap tabular-nums"
+          style={{ fontSize: size, lineHeight: LINE }}
         >
           {value <= -0.005 ? '−' : ''}
           <Rolling text={whole} />

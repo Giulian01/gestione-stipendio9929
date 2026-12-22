@@ -10,6 +10,7 @@ import { formatCurrency, formatPercent, MONTH_SHORT_IT } from '../../utils/forma
 import { normalizeKey } from '../../utils/normalizer';
 import { MonthComparisonCard } from '../MonthComparisonCard';
 import { YearReviewCard } from '../YearReviewCard';
+import { CategoryIcon } from '../ui/CategoryIcon';
 import { Hint } from '../ui/Hint';
 import { Meter } from '../ui/Meter';
 
@@ -190,11 +191,11 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
           <ul className="mt-4 space-y-5">
             {(
               [
-                ['Ordinarie', typologySummary.ord],
-                ['Spese fisse', typologySummary.ric],
-                ['Imprevisti', typologySummary.imp],
+                ['Ordinarie', typologySummary.ord, '#34d399'],
+                ['Spese fisse', typologySummary.ric, '#fbbf24'],
+                ['Imprevisti', typologySummary.imp, '#fb7185'],
               ] as const
-            ).map(([label, value]) => {
+            ).map(([label, value, color]) => {
               const percent = typologySummary.total > 0 ? (value / typologySummary.total) * 100 : 0;
               return (
                 <li key={label}>
@@ -202,7 +203,7 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
                     <span>{label}</span>
                     <span>{formatCurrency(value)}</span>
                   </div>
-                  <Meter label={`${label}, ${formatPercent(percent)} delle uscite`} percent={percent} />
+                  <Meter label={`${label}, ${formatPercent(percent)} delle uscite`} percent={percent} color={color} />
                 </li>
               );
             })}
@@ -249,7 +250,7 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
           <table className="w-full border-separate border-spacing-0 text-left text-xs">
             <thead className="text-sm text-slate-500 dark:text-slate-400">
               <tr>
-                <th className="sticky left-0 z-10 bg-[var(--bg)] py-2.5 pr-3 font-medium">
+                <th className="sticky left-0 z-10 bg-[var(--card)] py-2.5 pr-3 font-medium">
                   Categoria
                 </th>
                 {yearMonths.map((m) => (
@@ -265,8 +266,11 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
             <tbody className="[&_td]:border-t [&_td]:border-[var(--line)] [&_th]:border-t [&_th]:border-[var(--line)]">
               {categoryMatrix.rows.map((row) => (
                 <tr key={row.category.id}>
-                  <th className="sticky left-0 z-10 bg-[var(--bg)] py-2 pr-3 font-normal whitespace-nowrap">
-                    {row.category.nome}
+                  <th className="sticky left-0 z-10 bg-[var(--card)] py-2 pr-3 font-normal whitespace-nowrap">
+                    <span className="flex items-center gap-2">
+                      <CategoryIcon name={row.category.nome} className="h-7 w-7" />
+                      {row.category.nome}
+                    </span>
                   </th>
                   {row.cells.map((val, idx) => (
                     <td
@@ -294,7 +298,7 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
             </tbody>
             <tfoot className="[&_td]:border-t [&_th]:border-t [&_td]:border-[var(--ink)] [&_th]:border-[var(--ink)]">
               <tr>
-                <th className="sticky left-0 z-10 bg-[var(--bg)] py-2.5 pr-3 font-medium">
+                <th className="sticky left-0 z-10 bg-[var(--card)] py-2.5 pr-3 font-medium">
                   Totale
                 </th>
                 {categoryMatrix.monthlyTotals.map((tot, idx) => (
@@ -369,7 +373,12 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
                 <tr key={item.label + idx}>
                   <td className="py-2 pr-3 text-slate-500 tabular-nums dark:text-slate-400">{idx + 1}</td>
                   <td className="px-3 py-2 font-medium">{item.label}</td>
-                  <td className="px-3 py-2 text-slate-500 dark:text-slate-400">{item.primaryCat}</td>
+                  <td className="px-3 py-2 text-slate-500 dark:text-slate-400">
+                    <span className="flex items-center gap-2">
+                      <CategoryIcon name={item.primaryCat} className="h-7 w-7" />
+                      {item.primaryCat}
+                    </span>
+                  </td>
                   <td className="px-3 py-2 text-right tabular-nums">{item.count}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-slate-500 dark:text-slate-400">
                     {formatCurrency(item.avg)}

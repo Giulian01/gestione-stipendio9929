@@ -18,6 +18,7 @@ import { DeadlinesPanel } from '../DeadlinesPanel';
 import { DebtProgress } from '../DebtProgress';
 import { PayDebtModal } from '../PayDebtModal';
 import { SubscriptionsSection } from '../SubscriptionsSection';
+import { CategoryIcon } from '../ui/CategoryIcon';
 import { Hint } from '../ui/Hint';
 import { RollingAmount } from '../ui/RollingAmount';
 import { ModalDialog } from '../ui/ModalDialog';
@@ -240,7 +241,7 @@ export const RecurringDebtsView: React.FC = () => {
             Aggiungi
           </button>
         </div>
-        <RollingAmount value={monthlyRecurringTotal} maxRem={5} className="mt-2" />
+        <RollingAmount value={monthlyRecurringTotal} maxRem={3.5} className="mt-2" />
         <p className="text-lg text-slate-500 tabular-nums dark:text-slate-400">
           al mese in media, {formatCurrency(annualRecurringTotal)} in un anno
         </p>
@@ -280,12 +281,13 @@ export const RecurringDebtsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => openRecModal(rec)}
-                  className={`flex w-full items-baseline justify-between gap-4 py-3 text-left ${
-                    rec.attiva ? '' : 'text-slate-500 dark:text-slate-400'
+                  className={`flex w-full items-center gap-3 py-2.5 text-left ${
+                    rec.attiva ? '' : 'opacity-60'
                   }`}
                 >
-                  <span className="min-w-0">
-                    <span className="block truncate text-[1.0625rem]">{rec.descrizione}</span>
+                  <CategoryIcon name={rec.categoria} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[1.0625rem] font-medium">{rec.descrizione}</span>
                     <span className="hint block">
                       {rec.attiva ? '' : 'In pausa, '}
                       {FREQUENZE[rec.frequenza ?? 'mensile'].label.toLowerCase()}, il{' '}
@@ -293,7 +295,7 @@ export const RecurringDebtsView: React.FC = () => {
                       {rec.meseFine && `, fino a ${formatMonthLabel(rec.meseFine).toLowerCase()}`}
                     </span>
                   </span>
-                  <span className="shrink-0 text-[1.0625rem] tabular-nums">
+                  <span className="shrink-0 text-[1.0625rem] font-semibold tabular-nums">
                     {formatCurrency(rec.importo)}
                   </span>
                 </button>
@@ -336,7 +338,7 @@ export const RecurringDebtsView: React.FC = () => {
               ))}
             </dl>
 
-            <div className="mt-4 flex flex-wrap gap-x-6">
+            <div className="mt-4 flex flex-wrap gap-2">
               {(['ALL', 'Da verificare', 'Aperto', 'Saldato'] as const).map((st) => (
                 <button
                   key={st}
