@@ -84,6 +84,14 @@ export interface RecurringItem {
   meseFine?: string;
 }
 
+export interface DebtPayment {
+  id: string;
+  data: string;
+  importo: number;
+  /** Spesa creata insieme al pagamento. */
+  expense?: { id: string; monthKey: string };
+}
+
 export interface DebtItem {
   id: string;
   voce: string;
@@ -91,6 +99,9 @@ export interface DebtItem {
   stato: StatoDebito;
   note: string;
   data: string | null;
+  /** Importo di ogni rata, se il debito è a rate. */
+  rata?: number;
+  pagamenti?: DebtPayment[];
 }
 
 export interface FinanceState {

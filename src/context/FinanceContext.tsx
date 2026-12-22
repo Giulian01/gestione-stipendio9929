@@ -12,7 +12,6 @@ import type {
   KeywordSuggestion,
   MonthData,
   RecurringItem,
-  TipologiaSpesa,
 } from '../types/finance';
 import {
   computeTimeline,
@@ -22,8 +21,9 @@ import {
   matchCategory,
   openMonth,
   suggestKeywordFromDescription,
-  toLocalIsoDate,
 } from '../utils/financeEngine';
+import { formatCurrency } from '../utils/formatters';
+import { payDebt as applyPayment, removePayment, type PaymentInput } from '../utils/debts';
 import { normalizeTypo, slugifyId } from '../utils/normalizer';
 import { saveSafetyCopy } from '../utils/safetyCopies';
 
@@ -102,15 +102,9 @@ interface FinanceContextValue {
   addDebt: (item: Omit<DebtItem, 'id'>) => void;
   updateDebt: (id: string, patch: Partial<DebtItem>) => void;
   deleteDebt: (id: string) => void;
-  settleDebt: (
-    debtId: string,
-    options?: {
-      createExpense: boolean;
-      monthKey: string;
-      data: string | null;
-      tipologia: TipologiaSpesa;
-    }
-  ) => void;
+  /** Registra un pagamento, anche parziale, di un debito. */
+  payDebt: (debtId: string, payment: PaymentInput) => void;
+  deleteDebtPayment: (debtId: string, paymentId: string) => void;
   /** Sostituisce i dati dopo averne salvata una copia; false se la copia non riesce. */
   replaceState: (newState: FinanceState, reason: string) => boolean;
   resetToInitialSeed: () => boolean;
@@ -564,62 +558,41 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [deleteWithUndo]
   );
 
-  const settleDebt = useCallback(
-    (
-      debtId: string,
-      options?: {
-        createExpense: boolean;
-        monthKey: string;
-        data: string | null;
-        tipologia: TipologiaSpesa;
-      }
-    ) => {
-      setState((prev) => {
-        const debt = prev.debts.find((d) => d.id === debtId);
-        if (!debt) return prev;
-        const todayIso = toLocalIsoDate(new Date());
-        const nextDebts = prev.debts.map((d) =>
-          d.id === debtId
-            ? {
-                ...d,
-                stato: 'Saldato' as const,
-                data: d.data ?? options?.data ?? todayIso,
-              }
-            : d
-        );
+  const payDebt = useCallback((debtId: string, payment: PaymentInput) => {
+    const paymentId = `pag-${debtId}-${Date.now()}`;
+    setState((prev) => applyPayment(prev, debtId, payment, paymentId));
+  }, []);
 
-        if (!options?.createExpense) {
-          return { ...prev, debts: nextDebts };
+  const deleteDebtPayment = useCallback(
+    (debtId: string, paymentId: string) => {
+      const { debts, months } = stateRef.current;
+      const debt = debts.find((d) => d.id === debtId);
+      const index = debt?.pagamenti?.findIndex((p) => p.id === paymentId) ?? -1;
+      const payment = debt?.pagamenti?.[index];
+      if (!debt || !payment) return;
+      const uscite = (payment.expense && months[payment.expense.monthKey]?.uscite) ?? [];
+      const expenseIndex = uscite.findIndex((u) => u.id === payment.expense?.id);
+      deleteWithUndo(
+        `Pagamento di ${formatCurrency(payment.importo)} eliminato`,
+        (prev) => removePayment(prev, debtId, paymentId),
+        (prev) => {
+          const restored = {
+            ...prev,
+            debts: prev.debts.map((d) =>
+              d.id === debtId
+                ? { ...d, stato: debt.stato, pagamenti: insertAt(d.pagamenti ?? [], payment, index) }
+                : d
+            ),
+          };
+          if (!payment.expense || expenseIndex < 0) return restored;
+          return updateMonth(payment.expense.monthKey, (m) => ({
+            ...m,
+            uscite: insertAt(m.uscite, uscite[expenseIndex], expenseIndex),
+          }))(restored);
         }
-
-        const [y, m] = options.monthKey.split('-').map(Number);
-        const currentMonth = prev.months[options.monthKey] ?? createEmptyMonth(y, m);
-        const desc = `Saldo debito: ${debt.voce}`;
-        const autoCat = matchCategory(debt.voce, prev.keywordRules);
-        const expense: Expense = {
-          id: `exp-debt-${debt.id}-${Date.now()}`,
-          data: options.data ?? todayIso,
-          descrizione: desc,
-          importo: debt.importo,
-          tipologia: options.tipologia,
-          catManuale: autoCat !== 'Altro' ? autoCat : 'Altro',
-          isInvestimento: autoCat === 'Investimenti',
-        };
-
-        return {
-          ...prev,
-          debts: nextDebts,
-          months: {
-            ...prev.months,
-            [options.monthKey]: {
-              ...currentMonth,
-              uscite: [...currentMonth.uscite, expense],
-            },
-          },
-        };
-      });
+      );
     },
-    []
+    [deleteWithUndo]
   );
 
   // Dopo una sostituzione dei dati l'ultima eliminazione non è più annullabile
@@ -667,7 +640,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       addDebt,
       updateDebt,
       deleteDebt,
-      settleDebt,
+      payDebt,
+      deleteDebtPayment,
       replaceState,
       resetToInitialSeed,
       driveSync,
@@ -701,7 +675,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       addDebt,
       updateDebt,
       deleteDebt,
-      settleDebt,
+      payDebt,
+      deleteDebtPayment,
       replaceState,
       resetToInitialSeed,
       driveSync,

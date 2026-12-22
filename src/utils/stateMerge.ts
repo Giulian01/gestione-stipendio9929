@@ -1,4 +1,4 @@
-import type { Expense, FinanceState, MonthData } from '../types/finance';
+import type { DebtItem, Expense, FinanceState, MonthData } from '../types/finance';
 
 /** Quale versione vince quando lo stesso campo è stato modificato su entrambi i lati. */
 export type MergePreference = 'local' | 'remote';
@@ -68,7 +68,8 @@ class Merger {
     base: T[] | undefined,
     local: T[],
     remote: T[],
-    alias?: (item: T) => string | undefined
+    alias?: (item: T) => string | undefined,
+    mergeItem: (base: T | undefined, local: T, remote: T) => T = this.object.bind(this)
   ): T[] {
     if (base && deepEqual(base, local)) return remote;
     if (deepEqual(local, remote) || (base && deepEqual(base, remote))) return local;
@@ -92,7 +93,7 @@ class Merger {
     const merged = new Map<string, T>();
     for (const [key, remoteItem] of r) {
       const localItem = l.get(key);
-      if (localItem) merged.set(key, this.object(b.get(key), localItem, remoteItem));
+      if (localItem) merged.set(key, mergeItem(b.get(key), localItem, remoteItem));
       else if (this.keepOneSided(b.get(key), remoteItem)) merged.set(key, remoteItem);
     }
 
@@ -107,6 +108,20 @@ class Merger {
       if (merged.has(key)) previous = key;
     }
     return order.map((key) => merged.get(key)!);
+  }
+
+  /** Due pagamenti registrati su dispositivi diversi si sommano, invece di essere un conflitto. */
+  debt(base: DebtItem | undefined, local: DebtItem, remote: DebtItem): DebtItem {
+    const pagamenti =
+      local.pagamenti || remote.pagamenti
+        ? this.list(base?.pagamenti, local.pagamenti ?? [], remote.pagamenti ?? [])
+        : undefined;
+    const merged = this.object(
+      base && { ...base, pagamenti: undefined },
+      { ...local, pagamenti: undefined },
+      { ...remote, pagamenti: undefined }
+    );
+    return pagamenti ? { ...merged, pagamenti } : merged;
   }
 
   month(base: MonthData | undefined, local: MonthData, remote: MonthData): MonthData {
@@ -164,7 +179,7 @@ export function mergeStates(
     ),
     months: m.months(base?.months, local.months, remote.months),
     recurring: m.list(base?.recurring, local.recurring, remote.recurring),
-    debts: m.list(base?.debts, local.debts, remote.debts),
+    debts: m.list(base?.debts, local.debts, remote.debts, undefined, m.debt.bind(m)),
   };
   return { state, conflicts: m.conflicts };
 }

@@ -7,6 +7,7 @@ import type {
   MonthData,
   RecurringItem,
 } from '../types/finance';
+import { residualDebt } from './debts';
 import { normalizeKey } from './normalizer';
 import { isDueInMonth } from './recurrence';
 
@@ -102,9 +103,7 @@ export function isInvestmentExpense(expense: Expense, rules: KeywordRule[]): boo
 }
 
 export function computeUnpaidDebtsTotal(debts: DebtItem[]): number {
-  return debts
-    .filter((d) => d.stato !== 'Saldato')
-    .reduce((sum, d) => sum + d.importo, 0);
+  return debts.reduce((sum, d) => sum + residualDebt(d), 0);
 }
 
 export function computeTimeline(state: FinanceState): {

@@ -125,7 +125,7 @@ export function mergeExcelImport(current: FinanceState, imported: FinanceState):
       ...imported.keywordRules,
     ],
     months,
-    // L'Excel non conosce la frequenza: resta quella impostata nell'app
+    // L'Excel non conosce frequenza, rate e pagamenti: restano quelli dell'app
     recurring: [
       ...imported.recurring.map((r) => {
         const { frequenza, meseInizio, meseFine } = recurring.previous.get(r.id) ?? {};
@@ -133,7 +133,13 @@ export function mergeExcelImport(current: FinanceState, imported: FinanceState):
       }),
       ...recurring.unmatched,
     ],
-    debts: [...imported.debts, ...debts.unmatched],
+    debts: [
+      ...imported.debts.map((d) => {
+        const { rata, pagamenti } = debts.previous.get(d.id) ?? {};
+        return { ...d, rata, pagamenti };
+      }),
+      ...debts.unmatched,
+    ],
   };
 }
 

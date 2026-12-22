@@ -9,7 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
-import type { DebtItem, FrequenzaRicorrente, RecurringItem, StatoDebito, TipologiaSpesa } from '../../types/finance';
+import type { DebtItem, FrequenzaRicorrente, RecurringItem, StatoDebito } from '../../types/finance';
 import {
   createEmptyMonth,
   getCurrentMonthKey,
@@ -20,7 +20,10 @@ import {
 import { formatAmountInput, parseAmount } from '../../utils/amount';
 import { formatCurrency, formatDateFull, formatMonthLabel, MONTH_NAMES_IT } from '../../utils/formatters';
 import { addMonths, FREQUENZE, monthlyEquivalent } from '../../utils/recurrence';
+import { residualDebt } from '../../utils/debts';
 import { DeadlinesPanel } from '../DeadlinesPanel';
+import { DebtProgress } from '../DebtProgress';
+import { PayDebtModal } from '../PayDebtModal';
 import { CategoryBadge } from '../ui/CategoryBadge';
 import { ModalDialog } from '../ui/ModalDialog';
 
@@ -42,7 +45,6 @@ export const RecurringDebtsView: React.FC = () => {
     addDebt,
     updateDebt,
     deleteDebt,
-    settleDebt,
   } = useFinance();
 
   // Month picker for recurring generation
@@ -70,13 +72,9 @@ export const RecurringDebtsView: React.FC = () => {
   const [debtStato, setDebtStato] = useState<StatoDebito>('Aperto');
   const [debtNote, setDebtNote] = useState('');
   const [debtDate, setDebtDate] = useState('');
+  const [debtRata, setDebtRata] = useState('');
 
-  // Settle Debt Modal
-  const [settleTarget, setSettleTarget] = useState<DebtItem | null>(null);
-  const [settleCreateExpense, setSettleCreateExpense] = useState(true);
-  const [settleMonthKey, setSettleMonthKey] = useState(getCurrentMonthKey);
-  const [settleDate, setSettleDate] = useState(() => toLocalIsoDate(new Date()));
-  const [settleTipologia, setSettleTipologia] = useState<TipologiaSpesa>('ORDINARIA');
+  const [payTarget, setPayTarget] = useState<DebtItem | null>(null);
 
   const activeRecurring = state.recurring.filter((r) => r.attiva);
   const monthlyRecurringTotal = activeRecurring.reduce((a, r) => a + monthlyEquivalent(r), 0);
@@ -157,6 +155,7 @@ export const RecurringDebtsView: React.FC = () => {
       setDebtStato(item.stato);
       setDebtNote(item.note);
       setDebtDate(item.data ?? '');
+      setDebtRata(item.rata ? formatAmountInput(item.rata) : '');
     } else {
       setEditingDebt(null);
       setDebtVoce('');
@@ -164,6 +163,7 @@ export const RecurringDebtsView: React.FC = () => {
       setDebtStato('Aperto');
       setDebtNote('');
       setDebtDate(toLocalIsoDate(new Date()));
+      setDebtRata('');
     }
     setDebtModalOpen(true);
   };
@@ -171,13 +171,15 @@ export const RecurringDebtsView: React.FC = () => {
   const submitDebt = (e: React.FormEvent) => {
     e.preventDefault();
     const num = parseAmount(debtImporto);
-    if (!debtVoce.trim() || !Number.isFinite(num)) return;
+    const rata = debtRata.trim() === '' ? 0 : parseAmount(debtRata);
+    if (!debtVoce.trim() || !Number.isFinite(num) || !(rata >= 0)) return;
     const payload = {
       voce: debtVoce.trim(),
       importo: num,
       stato: debtStato,
       note: debtNote.trim(),
       data: debtDate || null,
+      rata: rata || undefined,
     };
     if (editingDebt) {
       updateDebt(editingDebt.id, payload);
@@ -192,9 +194,10 @@ export const RecurringDebtsView: React.FC = () => {
     let aperti = 0;
     let saldati = 0;
     for (const d of state.debts) {
-      if (d.stato === 'Da verificare') daVerificare += d.importo;
-      else if (d.stato === 'Aperto') aperti += d.importo;
-      else saldati += d.importo;
+      const residual = residualDebt(d);
+      if (d.stato === 'Da verificare') daVerificare += residual;
+      else aperti += residual;
+      saldati += d.importo - residual;
     }
     return {
       daVerificare,
@@ -393,7 +396,7 @@ export const RecurringDebtsView: React.FC = () => {
           </div>
           <div className="rounded-xl bg-emerald-500/10 p-3">
             <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-              Saldati
+              Già pagati
             </p>
             <p className="mt-1 text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
               {formatCurrency(debtTotals.saldati)}
@@ -455,11 +458,12 @@ export const RecurringDebtsView: React.FC = () => {
                 {debt.note && (
                   <p className="text-xs text-slate-500 dark:text-slate-400">{debt.note}</p>
                 )}
+                <DebtProgress debt={debt} />
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <span className="mr-2 text-base font-bold tabular-nums">
-                  {formatCurrency(debt.importo)}
+                  {formatCurrency(debt.stato === 'Saldato' ? debt.importo : residualDebt(debt))}
                 </span>
 
                 <select
@@ -478,16 +482,11 @@ export const RecurringDebtsView: React.FC = () => {
                 {debt.stato !== 'Saldato' && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setSettleTarget(debt);
-                      setSettleCreateExpense(true);
-                      setSettleMonthKey(getCurrentMonthKey());
-                      setSettleDate(toLocalIsoDate(new Date()));
-                    }}
+                    onClick={() => setPayTarget(debt)}
                     className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Segna saldato
+                    Registra pagamento
                   </button>
                 )}
 
@@ -711,6 +710,20 @@ export const RecurringDebtsView: React.FC = () => {
               </select>
             </div>
           </div>
+          <div>
+            <label htmlFor="deb-rata" className="mb-1 block text-xs font-medium">
+              Importo di ogni rata (€, facoltativo)
+            </label>
+            <input
+              id="deb-rata"
+              type="text"
+              inputMode="decimal"
+              value={debtRata}
+              onChange={(e) => setDebtRata(e.target.value)}
+              placeholder="vuoto se non è a rate"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums dark:border-slate-700 dark:bg-slate-950"
+            />
+          </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="deb-date" className="mb-1 block text-xs font-medium">
@@ -755,110 +768,7 @@ export const RecurringDebtsView: React.FC = () => {
         </form>
       </ModalDialog>
 
-      {/* Settle Debt Confirmation Modal */}
-      <ModalDialog
-        open={Boolean(settleTarget)}
-        onClose={() => setSettleTarget(null)}
-        title="Segna debito come saldato"
-        subtitle={
-          settleTarget
-            ? `${settleTarget.voce} · ${formatCurrency(settleTarget.importo)}`
-            : undefined
-        }
-      >
-        {settleTarget && (
-          <div className="space-y-4">
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-800/50">
-              <input
-                type="checkbox"
-                checked={settleCreateExpense}
-                onChange={(e) => setSettleCreateExpense(e.target.checked)}
-                className="mt-1 rounded"
-              />
-              <span>
-                Registra automaticamente un&apos;uscita di{' '}
-                <strong>{formatCurrency(settleTarget.importo)}</strong> nei movimenti mensili
-              </span>
-            </label>
-
-            {settleCreateExpense && (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div>
-                  <label htmlFor="st-month" className="mb-1 block text-xs font-medium">
-                    Mese
-                  </label>
-                  <select
-                    id="st-month"
-                    value={settleMonthKey}
-                    onChange={(e) => setSettleMonthKey(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950"
-                  >
-                    {monthOptions.map((key) => {
-                      const [y, m] = key.split('-').map(Number);
-                      return (
-                        <option key={key} value={key}>
-                          {MONTH_NAMES_IT[m - 1]} {y}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="st-date" className="mb-1 block text-xs font-medium">
-                    Data
-                  </label>
-                  <input
-                    id="st-date"
-                    type="date"
-                    value={settleDate}
-                    onChange={(e) => setSettleDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="st-tip" className="mb-1 block text-xs font-medium">
-                    Tipologia
-                  </label>
-                  <select
-                    id="st-tip"
-                    value={settleTipologia}
-                    onChange={(e) => setSettleTipologia(e.target.value as TipologiaSpesa)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950"
-                  >
-                    <option value="ORDINARIA">ORDINARIA</option>
-                    <option value="X">X · Imprevisto</option>
-                  </select>
-                </div>
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setSettleTarget(null)}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
-              >
-                Annulla
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  settleDebt(settleTarget.id, {
-                    createExpense: settleCreateExpense,
-                    monthKey: settleMonthKey,
-                    data: settleDate || null,
-                    tipologia: settleTipologia,
-                  });
-                  setSettleTarget(null);
-                }}
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500"
-              >
-                Conferma saldo
-              </button>
-            </div>
-          </div>
-        )}
-      </ModalDialog>
+      <PayDebtModal debt={payTarget} onClose={() => setPayTarget(null)} />
     </div>
   );
 };
