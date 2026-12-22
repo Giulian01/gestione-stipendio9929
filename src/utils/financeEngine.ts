@@ -13,6 +13,16 @@ export function makeMonthKey(year: number, month: number): string {
   return `${year}-${String(month).padStart(2, '0')}`;
 }
 
+/** Data locale in formato YYYY-MM-DD (toISOString userebbe UTC, sbagliando giorno dopo mezzanotte). */
+export function toLocalIsoDate(date: Date): string {
+  return `${makeMonthKey(date.getFullYear(), date.getMonth() + 1)}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+export function getCurrentMonthKey(): string {
+  const today = new Date();
+  return makeMonthKey(today.getFullYear(), today.getMonth() + 1);
+}
+
 export function createEmptyMonth(year: number, month: number): MonthData {
   return {
     monthKey: makeMonthKey(year, month),
