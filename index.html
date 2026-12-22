@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <!-- Sempre "light dark": dice a Samsung Internet che la pagina ha già il suo tema scuro -->
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f0f1f1" />
     <script>
@@ -11,9 +12,7 @@
           var accent = localStorage.getItem('accent-color');
           if (accent) document.documentElement.dataset.accent = accent;
           var stored = localStorage.getItem('color-scheme');
-          var meta = document.querySelector('meta[name="color-scheme"]');
           if (stored === 'light' || stored === 'dark') {
-            if (meta) meta.content = stored;
             document.documentElement.dataset.theme = stored;
             document.documentElement.classList.toggle('dark', stored === 'dark');
           } else {

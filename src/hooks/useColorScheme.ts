@@ -20,11 +20,7 @@ function readStoredPreference(): ColorSchemePreference {
 }
 
 function applySchemeToDom(pref: ColorSchemePreference) {
-  const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
   const resolvedDark = pref === 'dark' || (pref === 'system' && getSystemPrefersDark());
-  if (meta) {
-    meta.content = pref === 'system' ? 'light dark' : pref;
-  }
   if (pref === 'system') {
     delete document.documentElement.dataset.theme;
   } else {

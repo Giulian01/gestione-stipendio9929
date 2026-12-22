@@ -220,7 +220,7 @@ export const Layout: React.FC<LayoutProps> = ({
           )}
         </header>
 
-        <main className="px-3 pt-1 pb-40 sm:px-6 md:pb-10">
+        <main className="px-3 pt-1 pb-24 sm:px-6 md:pb-10">
           <div
             key={activeTab}
             className="view-enter mx-auto max-w-6xl"
@@ -234,7 +234,7 @@ export const Layout: React.FC<LayoutProps> = ({
       {pendingUndo && (
         <div
           role="status"
-          className="fixed inset-x-3 bottom-36 z-40 flex items-center justify-between gap-3 rounded-2xl bg-[var(--ink)] px-4 py-1.5 text-[var(--bg)] md:right-8 md:bottom-8 md:left-auto md:w-96"
+          className="fixed inset-x-3 bottom-22 z-40 flex items-center justify-between gap-3 rounded-2xl bg-[var(--ink)] px-4 py-1.5 text-[var(--bg)] md:right-8 md:bottom-8 md:left-auto md:w-96"
         >
           <span className="min-w-0 truncate">{pendingUndo.label}</span>
           <button
@@ -247,36 +247,42 @@ export const Layout: React.FC<LayoutProps> = ({
         </div>
       )}
 
-      {/* Telefono: la domanda di ogni giorno sempre a portata di pollice */}
-      <div
-        className="fixed inset-x-0 bottom-0 z-30 rounded-t-[1.25rem] bg-[var(--card)] px-3 pt-3 shadow-[0_-2px_12px_rgb(0_0_0/0.08)] md:hidden"
+      {/* Telefono: una riga sola, con la nuova spesa al centro */}
+      <nav
+        aria-label="Navigazione"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 items-center bg-[var(--card)] px-1 shadow-[0_-1px_0_var(--line)] md:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
-        <button
-          type="button"
-          onClick={onOpenQuickAdd}
-          className="btn min-h-13! w-full justify-between! text-[1.0625rem]!"
-        >
-          Quanto hai speso?
-          <Plus className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
-        </button>
-        <nav aria-label="Navigazione" className="mt-1 grid grid-cols-5">
-          {NAV_ITEMS.map((item) => (
+        {NAV_ITEMS.map((item, i) => (
+          <React.Fragment key={item.id}>
+            {i === 2 && (
+              <button
+                type="button"
+                onClick={onOpenQuickAdd}
+                aria-label="Nuova spesa"
+                className="grid h-13 w-13 place-items-center justify-self-center rounded-full bg-[var(--accent)] text-[var(--on-accent)] active:scale-95"
+              >
+                <Plus className="h-7 w-7" strokeWidth={2.5} aria-hidden="true" />
+              </button>
+            )}
             <button
-              key={item.id}
               type="button"
               onClick={() => onSelectTab(item.id)}
               aria-current={activeTab === item.id ? 'page' : undefined}
-              className={`flex min-h-14 flex-col items-center justify-center gap-1 text-[0.8125rem] ${
+              className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[0.8125rem] ${
                 activeTab === item.id ? 'font-bold text-[var(--accent)]' : 'text-[var(--dim)]'
               }`}
             >
-              <item.Icon className="h-5.5 w-5.5" strokeWidth={activeTab === item.id ? 2.4 : 1.9} aria-hidden="true" />
+              <item.Icon
+                className="h-5.5 w-5.5"
+                strokeWidth={activeTab === item.id ? 2.4 : 1.9}
+                aria-hidden="true"
+              />
               {item.shortLabel}
             </button>
-          ))}
-        </nav>
-      </div>
+          </React.Fragment>
+        ))}
+      </nav>
     </div>
   );
 };

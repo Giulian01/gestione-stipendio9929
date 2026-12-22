@@ -17,10 +17,6 @@ import { tapFeedback } from '../utils/haptics';
 import { BalanceRestart } from './BalanceRestart';
 import { SalarySplitForm } from './SalarySplitForm';
 import { ModalDialog } from './ui/ModalDialog';
-import { Ring } from './ui/Ring';
-import { RollingAmount } from './ui/RollingAmount';
-
-const HERO_REM = 5.5;
 
 const PARTS: Record<string, { label: string; color: string; Icon: LucideIcon }> = {
   spendere: { label: 'Da spendere', color: '#34d399', Icon: Wallet },
@@ -29,7 +25,7 @@ const PARTS: Record<string, { label: string; color: string; Icon: LucideIcon }> 
   debiti: { label: 'Debiti da pagare', color: '#fb7185', Icon: HandCoins },
 };
 
-/** Quanto si può spendere oggi, dentro l'anello che divide i soldi sul conto. */
+/** Quanto c'è sul conto e quanto se ne può spendere al giorno; il resto sta nei dettagli. */
 export const HomeToday: React.FC = () => {
   const { state, timeline, updateSettings, updateMonthIncome } = useFinance();
   const [editing, setEditing] = useState(false);
@@ -76,63 +72,65 @@ export const HomeToday: React.FC = () => {
 
   return (
     <>
-      <section aria-label="Quanto puoi spendere" className="sec">
-        <Ring parts={parts.map((p) => ({ ...p, color: PARTS[p.id].color }))}>
-          {expected && budget ? (
-            <SpendToday expected={expected} budget={budget} />
-          ) : (
-            <>
-              <RollingAmount
-                value={saldo}
-                maxRem={HERO_REM}
-                center
-                className={`w-full ${saldo < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}
-              />
-              <h1 className="text-lg text-[var(--dim)]">sul conto</h1>
-            </>
+      <section aria-labelledby="account-title" className="sec">
+        <div className="flex items-baseline justify-between gap-4 tabular-nums">
+          <h2 id="account-title" className="ttl">
+            Sul conto
+          </h2>
+          <p className={`ttl shrink-0 ${sulConto < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>
+            {formatCurrency(sulConto)}
+          </p>
+        </div>
+        {expected && budget && (
+          <p
+            className={`mt-1 ${budget.disponibile < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--dim)]'}`}
+          >
+            {dailyText(expected, budget)}
+          </p>
+        )}
+        <details className="mt-1">
+          <summary className="link min-h-11 cursor-pointer py-2.5">Come si divide</summary>
+          <dl className="mt-1 space-y-2.5 tabular-nums">
+            {parts.map(({ id, value }) => {
+              const { label, color, Icon } = PARTS[id];
+              const missing = value < 0;
+              return (
+                <div key={id} className="flex items-center gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#141515]"
+                    style={{ backgroundColor: color }}
+                  >
+                    <Icon className="h-4.5 w-4.5" strokeWidth={2.1} />
+                  </span>
+                  <dt className="flex-1">{missing ? 'Mancano' : label}</dt>
+                  <dd
+                    className={`font-semibold ${missing ? 'text-rose-600 dark:text-rose-400' : ''}`}
+                  >
+                    {formatCurrency(Math.abs(value))}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+          {budget && budget.bustaNonArrivata !== 0 && (
+            <p className="hint mt-2 tabular-nums">
+              Lo stipendio di {formatCurrency(budget.bustaNonArrivata)} non è arrivato, quindi non è
+              contato.
+            </p>
           )}
-        </Ring>
+          {Math.abs(dopo) >= 0.005 && (
+            <p className="hint mt-2 tabular-nums">
+              Nei mesi seguenti hai già registrato altri {formatCurrency(dopo)}, qui non contati.
+            </p>
+          )}
 
-        <dl className="mt-6 space-y-2.5 tabular-nums">
-          {parts.map(({ id, value }) => {
-            const { label, color, Icon } = PARTS[id];
-            const missing = value < 0;
-            return (
-              <div key={id} className="flex items-center gap-3">
-                <span
-                  aria-hidden="true"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#141515]"
-                  style={{ backgroundColor: color }}
-                >
-                  <Icon className="h-4.5 w-4.5" strokeWidth={2.1} />
-                </span>
-                <dt className="flex-1">{missing ? 'Mancano' : label}</dt>
-                <dd
-                  className={`font-semibold ${missing ? 'text-rose-600 dark:text-rose-400' : ''}`}
-                >
-                  {formatCurrency(Math.abs(value))}
-                </dd>
-              </div>
-            );
-          })}
-          <div className="flex justify-between gap-4 border-t border-[var(--line)] pt-3 text-lg font-bold">
-            <dt>In tutto sul conto</dt>
-            <dd>{formatCurrency(sulConto)}</dd>
+          <div className="mt-3 flex flex-wrap items-center">
+            <BalanceRestart />
           </div>
-        </dl>
-        {budget && budget.bustaNonArrivata !== 0 && (
-          <p className="hint mt-2 tabular-nums">
-            Lo stipendio di {formatCurrency(budget.bustaNonArrivata)} non è arrivato, quindi non è
-            contato.
-          </p>
-        )}
-        {Math.abs(dopo) >= 0.005 && (
-          <p className="hint mt-2 tabular-nums">
-            Nei mesi seguenti hai già registrato altri {formatCurrency(dopo)}, qui non contati.
-          </p>
-        )}
+        </details>
 
-        <div className="mt-4 flex flex-wrap items-center">
+        <div className="mt-1 flex flex-wrap items-center">
           {expected && budget ? (
             <>
               <button
@@ -143,7 +141,7 @@ export const HomeToday: React.FC = () => {
                   );
                   setArriving(true);
                 }}
-                className="btn mr-2"
+                className="btn-2"
               >
                 È arrivato lo stipendio
               </button>
@@ -152,11 +150,10 @@ export const HomeToday: React.FC = () => {
               </button>
             </>
           ) : (
-            <button type="button" onClick={() => setEditing(true)} className="btn mr-2">
+            <button type="button" onClick={() => setEditing(true)} className="btn-2">
               Scopri quanto puoi spendere al giorno
             </button>
           )}
-          <BalanceRestart />
         </div>
       </section>
 
@@ -216,33 +213,22 @@ export const HomeToday: React.FC = () => {
   );
 };
 
-const SpendToday: React.FC<{
-  expected: ExpectedSalary;
-  budget: ReturnType<typeof computeDailyBudget>;
-}> = ({ expected, budget }) => {
-  const { alGiorno, disponibile, daysLate } = budget;
-  const short = disponibile < 0;
-  const text =
-    alGiorno === null
-      ? daysLate === 0
-        ? 'da spendere, stipendio previsto oggi'
-        : `da spendere, stipendio in ritardo di ${daysLate === 1 ? '1 giorno' : `${daysLate} giorni`}`
-      : short
-        ? `al giorno: non bastano fino al ${formatDayMonth(expected.data)}`
-        : `al giorno fino al ${formatDayMonth(expected.data)}`;
-
-  return (
-    <>
-      <RollingAmount
-        value={alGiorno ?? disponibile}
-        maxRem={HERO_REM}
-        center
-        className={`w-full ${short ? 'text-rose-600 dark:text-rose-400' : ''}`}
-      />
-      <h1 className="max-w-44 text-base leading-snug text-[var(--dim)] sm:max-w-52 sm:text-lg">{text}</h1>
-    </>
-  );
-};
+function dailyText(
+  expected: ExpectedSalary,
+  { alGiorno, disponibile, daysLate }: ReturnType<typeof computeDailyBudget>,
+): string {
+  const date = formatDayMonth(expected.data);
+  if (disponibile < 0) {
+    return `Mancano ${formatCurrency(-disponibile)} per coprire tutto fino allo stipendio.`;
+  }
+  if (alGiorno !== null)
+    return `Puoi spendere ${formatCurrency(alGiorno)} al giorno fino al ${date}.`;
+  const when =
+    daysLate === 0
+      ? 'previsto oggi'
+      : `in ritardo di ${daysLate === 1 ? '1 giorno' : `${daysLate} giorni`}`;
+  return `Puoi spendere ancora ${formatCurrency(disponibile)}. Stipendio ${when}.`;
+}
 
 const SalaryForm: React.FC<{
   expected?: ExpectedSalary;

@@ -78,8 +78,9 @@
   --color-brand-900: var(--color-orange-900);
 }
 
+/* "only" impedisce a Chrome di scurire o ricolorare la pagina da solo */
 :root {
-  color-scheme: light dark;
+  color-scheme: only light;
   --bg: #f0f1f1;
   --card: #fff;
   --well: #f3f4f4;
@@ -95,6 +96,7 @@
 }
 
 :root.dark {
+  color-scheme: only dark;
   --bg: #121313;
   --card: #1e1f1f;
   --well: #292b2b;
@@ -106,16 +108,8 @@
   --on-accent: #000;
 }
 
-:root:has(> head > meta[name="color-scheme"][content="dark"]) {
-  color-scheme: dark;
-}
-
-:root:has(> head > meta[name="color-scheme"][content="light"]) {
-  color-scheme: light;
-}
-
 html {
-  scroll-padding-bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
 }
 
 body {
