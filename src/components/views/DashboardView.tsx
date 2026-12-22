@@ -44,6 +44,7 @@ import { DailyBudgetCard } from '../DailyBudgetCard';
 import { HomeHero } from '../HomeHero';
 import type { QuickAddEditTarget } from '../QuickAddModal';
 import { RecentExpenses } from '../RecentExpenses';
+import { RemindersCard } from '../RemindersCard';
 import { CategoryIcon } from '../ui/CategoryBadge';
 import type { AppTab } from '../Layout';
 
@@ -173,6 +174,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     <div className="space-y-6">
       <HomeHero onOpenMonth={(monthKey) => onNavigateTab('month', monthKey)} />
 
+      <RemindersCard />
       <DailyBudgetCard />
       <BalanceRestartCard />
 

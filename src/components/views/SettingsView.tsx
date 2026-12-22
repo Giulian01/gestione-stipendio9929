@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  Bell,
   Check,
   Cloud,
   CloudDownload,
@@ -30,6 +31,7 @@ import { exportMovementsToCsv, matchCategory, toLocalIsoDate } from '../../utils
 import { formatMonthLabel } from '../../utils/formatters';
 import { countMovements, mergeExcelImport, parseJsonBackup } from '../../utils/importState';
 import { readSafetyCopies } from '../../utils/safetyCopies';
+import { ReminderSettings } from '../ReminderSettings';
 import { ReportPanel } from '../ReportPanel';
 import { AccentPicker } from '../ui/AccentPicker';
 import { AmountInput } from '../ui/AmountInput';
@@ -40,7 +42,7 @@ function listMonths(keys: string[]): string {
   return keys.length > 0 ? [...keys].sort().map(formatMonthLabel).join(', ') : 'nessuno';
 }
 
-type SettingsSection = 'dati' | 'categorie' | 'aspetto' | 'avanzate';
+type SettingsSection = 'dati' | 'categorie' | 'avvisi' | 'aspetto' | 'avanzate';
 
 const SECTIONS: Array<{
   id: SettingsSection;
@@ -49,6 +51,7 @@ const SECTIONS: Array<{
 }> = [
   { id: 'dati', label: 'Dati', icon: Database },
   { id: 'categorie', label: 'Categorie', icon: Tags },
+  { id: 'avvisi', label: 'Avvisi', icon: Bell },
   { id: 'aspetto', label: 'Aspetto', icon: Palette },
   { id: 'avanzate', label: 'Avanzate', icon: SlidersHorizontal },
 ];
@@ -202,7 +205,7 @@ export const SettingsView: React.FC = () => {
         <div
           role="group"
           aria-label="Sezioni delle impostazioni"
-          className="mt-3 grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
+          className="mt-3 grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
         >
           {SECTIONS.map(({ id, label, icon: Icon }) => (
             <button
@@ -210,7 +213,7 @@ export const SettingsView: React.FC = () => {
               type="button"
               onClick={() => setSection(id)}
               aria-pressed={section === id}
-              className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-xs font-semibold transition sm:flex-row sm:gap-2 sm:text-sm ${
+              className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-[11px] font-semibold transition sm:flex-row sm:gap-2 sm:text-sm ${
                 section === id
                   ? 'bg-white text-brand-700 shadow-sm dark:bg-slate-950 dark:text-brand-300'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
@@ -648,6 +651,8 @@ export const SettingsView: React.FC = () => {
           </div>
         </section>
       )}
+
+      {section === 'avvisi' && <ReminderSettings />}
 
       {section === 'aspetto' && (
         <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
