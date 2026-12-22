@@ -10,14 +10,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Equal } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { getCurrentMonthKey, getEffectiveCategory } from '../utils/financeEngine';
 import {
   formatCurrency,
   formatDateShort,
   formatMonthLabel,
-  formatPercent,
   MONTH_SHORT_IT,
 } from '../utils/formatters';
 import {
@@ -31,6 +30,7 @@ import {
   type MonthMetric,
 } from '../utils/monthComparison';
 import { CategoryIcon } from './ui/CategoryBadge';
+import { Delta } from './ui/Delta';
 
 const METRICS: { id: MonthMetric; label: string; upIsGood: boolean }[] = [
   { id: 'uscite', label: 'Uscite', upIsGood: false },
@@ -40,39 +40,6 @@ const METRICS: { id: MonthMetric; label: string; upIsGood: boolean }[] = [
 ];
 
 const TOP_EXPENSES = 5;
-
-const Delta: React.FC<{ value: number; reference: number; upIsGood: boolean }> = ({
-  value,
-  reference,
-  upIsGood,
-}) => {
-  const difference = value - reference;
-  if (Math.abs(difference) < 0.005) {
-    return (
-      <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">
-        <Equal className="h-3 w-3 shrink-0" aria-hidden="true" />
-        uguale
-      </span>
-    );
-  }
-  const Icon = difference > 0 ? ArrowUp : ArrowDown;
-  const good = difference > 0 === upIsGood;
-  // Una percentuale su un riferimento nullo o negativo non avrebbe senso
-  const percent = reference > 0 ? ` (${formatPercent((Math.abs(difference) / reference) * 100)})` : '';
-  return (
-    <span
-      className={`inline-flex items-center gap-1 tabular-nums ${
-        good ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
-      }`}
-    >
-      <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
-      <span>
-        {formatCurrency(Math.abs(difference))} in {difference > 0 ? 'più' : 'meno'}
-        {percent}
-      </span>
-    </span>
-  );
-};
 
 export const MonthComparisonCard: React.FC = () => {
   const { state, timeline } = useFinance();

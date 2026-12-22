@@ -15,6 +15,7 @@ const AppContent: React.FC = () => {
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>(getCurrentMonthKey);
   const [quickAddMonthKey, setQuickAddMonthKey] = useState<string>(getCurrentMonthKey);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [reviewYear, setReviewYear] = useState<number | null>(null);
   const [editTarget, setEditTarget] = useState<QuickAddEditTarget | null>(null);
 
   // Scorciatoia "Nuova spesa" dell'icona dell'app
@@ -28,8 +29,14 @@ const AppContent: React.FC = () => {
     if (monthKey) {
       setSelectedMonthKey(monthKey);
     }
+    setReviewYear(null);
     setActiveTab(tab);
     window.scrollTo(0, 0);
+  };
+
+  const handleOpenYearReview = (year: number) => {
+    setReviewYear(year);
+    setActiveTab('analysis');
   };
 
   const handleOpenQuickAdd = () => {
@@ -51,7 +58,11 @@ const AppContent: React.FC = () => {
       onOpenQuickAdd={handleOpenQuickAdd}
     >
       {activeTab === 'dashboard' && (
-        <DashboardView onNavigateTab={handleNavigateTab} onEditExpense={handleEditExpense} />
+        <DashboardView
+          onNavigateTab={handleNavigateTab}
+          onEditExpense={handleEditExpense}
+          onOpenYearReview={handleOpenYearReview}
+        />
       )}
       {activeTab === 'month' && (
         <MonthView
@@ -61,7 +72,7 @@ const AppContent: React.FC = () => {
           onOpenQuickAdd={handleOpenQuickAdd}
         />
       )}
-      {activeTab === 'analysis' && <AnalysisView />}
+      {activeTab === 'analysis' && <AnalysisView reviewYear={reviewYear} />}
       {activeTab === 'recurring' && <RecurringDebtsView />}
       {activeTab === 'settings' && <SettingsView />}
 
