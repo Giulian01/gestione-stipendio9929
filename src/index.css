@@ -2,12 +2,68 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Colore dell'app: pulsanti e schede. Il verde delle entrate resta verde. */
+@theme static {
+  --color-brand-50: var(--color-emerald-50);
+  --color-brand-300: var(--color-emerald-300);
+  --color-brand-400: var(--color-emerald-400);
+  --color-brand-500: var(--color-emerald-500);
+  --color-brand-600: var(--color-emerald-600);
+  --color-brand-700: var(--color-emerald-700);
+  --color-brand-800: var(--color-emerald-800);
+  --color-brand-900: var(--color-emerald-900);
+}
+
+:root[data-accent="blu"] {
+  --color-brand-50: var(--color-blue-50);
+  --color-brand-300: var(--color-blue-300);
+  --color-brand-400: var(--color-blue-400);
+  --color-brand-500: var(--color-blue-500);
+  --color-brand-600: var(--color-blue-600);
+  --color-brand-700: var(--color-blue-700);
+  --color-brand-800: var(--color-blue-800);
+  --color-brand-900: var(--color-blue-900);
+}
+
+:root[data-accent="viola"] {
+  --color-brand-50: var(--color-violet-50);
+  --color-brand-300: var(--color-violet-300);
+  --color-brand-400: var(--color-violet-400);
+  --color-brand-500: var(--color-violet-500);
+  --color-brand-600: var(--color-violet-600);
+  --color-brand-700: var(--color-violet-700);
+  --color-brand-800: var(--color-violet-800);
+  --color-brand-900: var(--color-violet-900);
+}
+
+:root[data-accent="rosa"] {
+  --color-brand-50: var(--color-pink-50);
+  --color-brand-300: var(--color-pink-300);
+  --color-brand-400: var(--color-pink-400);
+  --color-brand-500: var(--color-pink-500);
+  --color-brand-600: var(--color-pink-600);
+  --color-brand-700: var(--color-pink-700);
+  --color-brand-800: var(--color-pink-800);
+  --color-brand-900: var(--color-pink-900);
+}
+
+:root[data-accent="arancio"] {
+  --color-brand-50: var(--color-orange-50);
+  --color-brand-300: var(--color-orange-300);
+  --color-brand-400: var(--color-orange-400);
+  --color-brand-500: var(--color-orange-600);
+  --color-brand-600: var(--color-orange-700);
+  --color-brand-700: var(--color-orange-800);
+  --color-brand-800: var(--color-orange-900);
+  --color-brand-900: var(--color-orange-900);
+}
+
 :root {
   color-scheme: light dark;
   --scrollbar-track: light-dark(#e2e8f0, #0f172a);
   --scrollbar-thumb: light-dark(#94a3b8, #475569);
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-  accent-color: light-dark(#059669, #10b981);
+  accent-color: var(--color-brand-600);
 }
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {

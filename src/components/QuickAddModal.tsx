@@ -212,7 +212,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
           <label htmlFor="qa-amount" className="block text-center text-xs font-medium text-slate-600 dark:text-slate-300">
             {mode === 'uscita' && isRefund ? 'Importo rimborsato' : 'Importo'}
           </label>
-          <div className="mt-1 flex items-baseline justify-center gap-1.5 border-b-2 border-slate-200 pb-1 focus-within:border-emerald-500 dark:border-slate-700 dark:focus-within:border-emerald-500">
+          <div className="mt-1 flex items-baseline justify-center gap-1.5 border-b-2 border-slate-200 pb-1 focus-within:border-brand-500 dark:border-slate-700 dark:focus-within:border-brand-500">
             <input
               id="qa-amount"
               type="text"
@@ -247,7 +247,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
             placeholder={mode === 'entrata' ? 'es. Rimborso spese, Bonus...' : 'es. Lidl, Benzina, Netflix...'}
             value={descrizione}
             onChange={(e) => setDescrizione(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
           />
           <datalist id="qa-desc-suggestions">
             {historicalDescriptions.map((d) => (
@@ -328,7 +328,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                 disabled={noDate}
                 value={data}
                 onChange={(e) => setData(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-brand-500 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
             </div>
 
@@ -341,7 +341,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                 value={monthKey}
                 disabled={Boolean(editTarget)}
                 onChange={(e) => setMonthKey(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 disabled:opacity-60"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 disabled:opacity-60"
               >
                 {monthOptions.map((key) => {
                   const [y, m] = key.split('-').map(Number);
@@ -371,7 +371,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                             ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300'
                             : t === 'SI'
                             ? 'border-violet-500 bg-violet-500/15 text-violet-700 dark:text-violet-300'
-                            : 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'border-brand-500 bg-brand-500/15 text-brand-700 dark:text-brand-300'
                           : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
                       }`}
                     >
@@ -427,7 +427,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
           )}
           <button
             type="submit"
-            className="flex-1 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
+            className="flex-1 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
           >
             {editTarget ? 'Salva modifiche' : mode === 'uscita' ? 'Salva spesa' : 'Salva entrata'}
           </button>

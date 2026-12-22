@@ -458,7 +458,7 @@ export const RecurringDebtsView: React.FC = () => {
                       setSettleMonthKey(getCurrentMonthKey());
                       setSettleDate(toLocalIsoDate(new Date()));
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                    className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-500"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Segna saldato
@@ -775,7 +775,7 @@ export const RecurringDebtsView: React.FC = () => {
                   });
                   setSettleTarget(null);
                 }}
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500"
+                className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500"
               >
                 Conferma saldo
               </button>

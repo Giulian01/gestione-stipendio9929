@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ChevronDown,
   ChevronLeft,
@@ -12,7 +12,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
-import type { TipologiaSpesa } from '../../types/finance';
+import type { Expense, TipologiaSpesa } from '../../types/finance';
 import {
   createEmptyMonth,
   getCurrentMonthKey,
@@ -26,6 +26,7 @@ import {
   formatCurrency,
   formatDateShort,
   formatDayLabel,
+  formatMonthLabel,
   formatPercent,
   MONTH_NAMES_IT,
   MONTH_SHORT_IT,
@@ -118,6 +119,37 @@ export const MonthView: React.FC<MonthViewProps> = ({
     setTimeout(() => setToastMsg(null), 4000);
   };
 
+  const query = search.trim().toLowerCase();
+
+  const matchesFilters = useCallback(
+    (exp: Expense, cat: string, isInv: boolean) => {
+      if (typeFilter !== 'ALL' && exp.tipologia !== typeFilter) return false;
+      if (catFilter !== 'ALL' && cat !== catFilter) return false;
+      if (onlyInv && !isInv) return false;
+      if (onlyRefunds && exp.importo >= 0) return false;
+      const text = `${exp.descrizione || 'senza descrizione'} ${cat}`.toLowerCase();
+      return text.includes(query);
+    },
+    [query, typeFilter, catFilter, onlyInv, onlyRefunds]
+  );
+
+  // La ricerca guarda anche gli altri mesi, dal più recente
+  const otherMonths = useMemo(() => {
+    if (!query) return [];
+    return Object.values(state.months)
+      .filter((m) => m.monthKey !== selectedMonthKey)
+      .sort((a, b) => b.monthKey.localeCompare(a.monthKey))
+      .map((m) => ({
+        monthKey: m.monthKey,
+        rows: m.uscite
+          .map((exp) => ({ exp, cat: getEffectiveCategory(exp, state.keywordRules) }))
+          .filter(({ exp, cat }) =>
+            matchesFilters(exp, cat, isInvestmentExpense(exp, state.keywordRules))
+          ),
+      }))
+      .filter((m) => m.rows.length > 0);
+  }, [query, state.months, state.keywordRules, selectedMonthKey, matchesFilters]);
+
   const rowsWithRunning = useMemo(() => {
     let running = 0;
     return monthData.uscite.map((exp) => {
@@ -133,20 +165,10 @@ export const MonthView: React.FC<MonthViewProps> = ({
     });
   }, [monthData.uscite, state.keywordRules]);
 
-  const filteredRows = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return rowsWithRunning.filter(({ exp, cat, isInv }) => {
-      if (typeFilter !== 'ALL' && exp.tipologia !== typeFilter) return false;
-      if (catFilter !== 'ALL' && cat !== catFilter) return false;
-      if (onlyInv && !isInv) return false;
-      if (onlyRefunds && exp.importo >= 0) return false;
-      if (q) {
-        const descText = (exp.descrizione || 'senza descrizione').toLowerCase();
-        if (!descText.includes(q) && !cat.toLowerCase().includes(q)) return false;
-      }
-      return true;
-    });
-  }, [rowsWithRunning, search, typeFilter, catFilter, onlyInv, onlyRefunds]);
+  const filteredRows = useMemo(
+    () => rowsWithRunning.filter(({ exp, cat, isInv }) => matchesFilters(exp, cat, isInv)),
+    [rowsWithRunning, matchesFilters]
+  );
 
   const activeFilters =
     Number(typeFilter !== 'ALL') + Number(catFilter !== 'ALL') + Number(onlyInv) + Number(onlyRefunds);
@@ -267,7 +289,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                     }}
                     className={`relative rounded-xl px-2 py-2 text-xs font-semibold transition ${
                       isSelected
-                        ? 'bg-emerald-600 text-white shadow-sm'
+                        ? 'bg-brand-600 text-white shadow-sm'
                         : hasData
                         ? 'bg-slate-100 text-slate-800 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700'
                         : 'border border-dashed border-slate-200 text-slate-400 hover:border-slate-300 hover:text-slate-600 dark:border-slate-800 dark:text-slate-500'
@@ -452,11 +474,11 @@ export const MonthView: React.FC<MonthViewProps> = ({
             />
             <input
               type="search"
-              placeholder="Cerca una spesa"
+              placeholder="Cerca in tutti i mesi"
               aria-label="Cerca per descrizione o categoria"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-500 dark:border-slate-700 dark:bg-slate-950"
             />
           </div>
 
@@ -518,7 +540,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
               aria-pressed={onlyRefunds}
               className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
                 onlyRefunds
-                  ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  ? 'border-brand-500 bg-brand-500/15 text-brand-700 dark:text-brand-300'
                   : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
               }`}
             >
@@ -528,7 +550,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
             <button
               type="button"
               onClick={onOpenQuickAdd}
-              className="hidden items-center gap-1 rounded-xl bg-emerald-600 md:inline-flex px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+              className="hidden items-center gap-1 rounded-xl bg-brand-600 md:inline-flex px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-500"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Aggiungi
@@ -542,13 +564,13 @@ export const MonthView: React.FC<MonthViewProps> = ({
             <p className="text-sm text-slate-500 dark:text-slate-400">
               {monthData.uscite.length === 0
                 ? 'Nessuna spesa in questo mese.'
-                : 'Nessuna spesa corrisponde alla ricerca.'}
+                : `Nessuna spesa trovata in ${formatMonthLabel(selectedMonthKey)}.`}
             </p>
             {monthData.uscite.length === 0 && (
               <button
                 type="button"
                 onClick={onOpenQuickAdd}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Aggiungi la prima
@@ -663,6 +685,9 @@ export const MonthView: React.FC<MonthViewProps> = ({
 
             {/* Telefono: movimenti raggruppati per giorno */}
             <div className="-mx-2 space-y-3 md:hidden">
+              <p className="px-2 text-xs text-slate-500 dark:text-slate-400">
+                Scorri una spesa a destra per modificarla, a sinistra per eliminarla.
+              </p>
               {dayGroups.map(([day, rows]) => (
                 <section key={day || 'senza-data'}>
                   <h2 className="flex justify-between px-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -678,6 +703,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                       category={cat}
                       categories={state.categories}
                       onClick={() => onEditExpense({ monthKey: selectedMonthKey, expense: exp })}
+                      onDelete={() => deleteExpense(selectedMonthKey, exp.id)}
                     />
                   ))}
                 </section>
@@ -686,6 +712,38 @@ export const MonthView: React.FC<MonthViewProps> = ({
           </>
         )}
       </section>
+
+      {otherMonths.length > 0 && (
+        <section
+          aria-labelledby="other-months-title"
+          className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+        >
+          <h2 id="other-months-title" className="px-2 pt-1 text-base font-semibold">
+            Trovate negli altri mesi ({otherMonths.reduce((sum, m) => sum + m.rows.length, 0)})
+          </h2>
+          {otherMonths.map(({ monthKey, rows }) => (
+            <div key={monthKey}>
+              <h3 className="flex justify-between px-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <span>{formatMonthLabel(monthKey)}</span>
+                <span className="tabular-nums">
+                  {formatCurrency(rows.reduce((sum, { exp }) => sum + exp.importo, 0))}
+                </span>
+              </h3>
+              {rows.map(({ exp, cat }) => (
+                <ExpenseRow
+                  key={exp.id}
+                  expense={exp}
+                  category={cat}
+                  categories={state.categories}
+                  note={formatDayLabel(exp.data, today)}
+                  onClick={() => onEditExpense({ monthKey, expense: exp })}
+                  onDelete={() => deleteExpense(monthKey, exp.id)}
+                />
+              ))}
+            </div>
+          ))}
+        </section>
+      )}
 
       {/* Extra Income Modal */}
       <ModalDialog
@@ -750,7 +808,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500"
+              className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500"
             >
               Aggiungi entrata
             </button>

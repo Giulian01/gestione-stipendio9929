@@ -396,7 +396,7 @@ export const AnalysisView: React.FC = () => {
                 placeholder="Filtra voce..."
                 value={descQuery}
                 onChange={(e) => setDescQuery(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
+                className="rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-brand-500 dark:border-slate-700 dark:bg-slate-950"
               />
             </div>
 
@@ -406,7 +406,7 @@ export const AnalysisView: React.FC = () => {
               aria-pressed={onlyRelevant}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
                 onlyRelevant
-                  ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  ? 'border-brand-500 bg-brand-500/15 text-brand-700 dark:text-brand-300'
                   : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
               }`}
             >

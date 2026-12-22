@@ -30,7 +30,7 @@ export const SpendingBar: React.FC<{ spent: number; available: number; onDark?: 
       </span>
       <span
         className={`mt-1.5 block text-xs ${
-          onDark ? 'text-emerald-50' : 'text-slate-500 dark:text-slate-400'
+          onDark ? 'text-brand-50' : 'text-slate-500 dark:text-slate-400'
         }`}
       >
         Speso il {percent}% di quanto avevi questo mese

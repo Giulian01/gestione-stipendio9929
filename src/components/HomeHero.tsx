@@ -35,10 +35,10 @@ export const HomeHero: React.FC<{ onOpenMonth: (monthKey: string) => void }> = (
   return (
     <section
       aria-labelledby="home-balance-title"
-      className="rounded-3xl bg-linear-to-br from-emerald-700 to-teal-800 p-5 text-white shadow-lg shadow-emerald-900/20 sm:p-6"
+      className="rounded-3xl bg-linear-to-br from-brand-700 to-brand-800 p-5 text-white shadow-lg shadow-brand-900/20 sm:p-6"
     >
       <div className="flex items-center justify-between gap-3">
-        <h1 id="home-balance-title" className="text-sm font-medium text-emerald-50">
+        <h1 id="home-balance-title" className="text-sm font-medium text-brand-50">
           {showNet ? 'Saldo senza i debiti' : 'Saldo'}
         </h1>
         {debts > 0 && (
@@ -47,7 +47,7 @@ export const HomeHero: React.FC<{ onOpenMonth: (monthKey: string) => void }> = (
             onClick={() => updateSettings({ mostraLiquiditaNetta: !showNet })}
             aria-pressed={showNet}
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-              showNet ? 'bg-white text-emerald-800' : 'bg-black/20 text-white hover:bg-black/30'
+              showNet ? 'bg-white text-brand-800' : 'bg-black/20 text-white hover:bg-black/30'
             }`}
           >
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -60,7 +60,7 @@ export const HomeHero: React.FC<{ onOpenMonth: (monthKey: string) => void }> = (
         {formatCurrency(showNet ? saldo - debts : saldo)}
       </p>
       {notes.map((note) => (
-        <p key={String(note)} className="mt-1 text-xs text-emerald-50">
+        <p key={String(note)} className="mt-1 text-xs text-brand-50">
           {note}
         </p>
       ))}
@@ -73,7 +73,7 @@ export const HomeHero: React.FC<{ onOpenMonth: (monthKey: string) => void }> = (
       >
         <span className="grid grid-cols-2 gap-3">
           <span>
-            <span className="flex items-center gap-1 text-xs text-emerald-50">
+            <span className="flex items-center gap-1 text-xs text-brand-50">
               <ArrowDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Entrate di {monthName}
             </span>
@@ -82,7 +82,7 @@ export const HomeHero: React.FC<{ onOpenMonth: (monthKey: string) => void }> = (
             </span>
           </span>
           <span>
-            <span className="flex items-center gap-1 text-xs text-emerald-50">
+            <span className="flex items-center gap-1 text-xs text-brand-50">
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               Uscite di {monthName}
             </span>

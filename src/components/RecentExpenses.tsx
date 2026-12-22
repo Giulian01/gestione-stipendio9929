@@ -11,7 +11,7 @@ export const RecentExpenses: React.FC<{
   onEditExpense: (target: QuickAddEditTarget) => void;
   onShowAll: () => void;
 }> = ({ onEditExpense, onShowAll }) => {
-  const { state } = useFinance();
+  const { state, deleteExpense } = useFinance();
   const today = toLocalIsoDate(new Date());
 
   // Le spese fisse già inserite con una data futura non sono ancora "ultime"
@@ -43,7 +43,7 @@ export const RecentExpenses: React.FC<{
         <button
           type="button"
           onClick={onShowAll}
-          className="text-sm font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+          className="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-400"
         >
           Vedi il mese
         </button>
@@ -56,6 +56,7 @@ export const RecentExpenses: React.FC<{
           categories={state.categories}
           note={formatDayLabel(expense.data, today)}
           onClick={() => onEditExpense({ monthKey, expense })}
+          onDelete={() => deleteExpense(monthKey, expense.id)}
         />
       ))}
     </section>

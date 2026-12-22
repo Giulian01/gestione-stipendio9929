@@ -7,6 +7,8 @@
     <script>
       (function () {
         try {
+          var accent = localStorage.getItem('accent-color');
+          if (accent) document.documentElement.dataset.accent = accent;
           var stored = localStorage.getItem('color-scheme');
           var meta = document.querySelector('meta[name="color-scheme"]');
           if (stored === 'light' || stored === 'dark') {
