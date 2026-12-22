@@ -151,7 +151,7 @@ const BudgetSummary: React.FC<{ expected: ExpectedSalary; onEdit: () => void }> 
     budget.debiti && `debiti ${formatCurrency(budget.debiti)}`,
     budget.risparmi && `messi da parte ${formatCurrency(budget.risparmi)}`,
     budget.ricorrentiMancanti &&
-      `ricorrenti da registrare ${formatCurrency(budget.ricorrentiMancanti)}`,
+      `spese fisse in arrivo ${formatCurrency(budget.ricorrentiMancanti)}`,
   ].filter(Boolean);
 
   const confirmArrival = (e: React.FormEvent) => {

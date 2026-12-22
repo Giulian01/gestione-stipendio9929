@@ -15,7 +15,7 @@ export interface DailyBudget {
   debiti: number;
   /** Già messo da parte per gli obiettivi di risparmio. */
   risparmi: number;
-  /** Ricorrenti attive del mese di calendario non ancora registrate. */
+  /** Spese fisse da pagare non ancora tolte dal saldo: di questo mese e, fino allo stipendio, dei prossimi. */
   ricorrentiMancanti: number;
   /** Busta paga attesa già scritta nel mese, ma non ancora arrivata: non è spendibile. */
   bustaNonArrivata: number;
@@ -59,6 +59,36 @@ export function salaryAfter(
   };
 }
 
+/**
+ * Spese fisse dei mesi dopo quello in corso che cadono prima dello stipendio: quelle non registrate
+ * e quelle già scritte in mesi che il saldo non conta ancora (dopo `lastCountedKey`).
+ */
+function upcomingFixedExpenses(
+  state: FinanceState,
+  expected: ExpectedSalary,
+  today: string,
+  lastCountedKey: string
+): number {
+  const restartDate = state.settings.ripartenza?.data ?? '';
+  const lastKey = expected.data.slice(0, 7);
+  let total = 0;
+  for (let key = nextMonthKey(today.slice(0, 7)); key <= lastKey; key = nextMonthKey(key)) {
+    const [year, m] = key.split('-').map(Number);
+    const month = state.months[key] ?? createEmptyMonth(year, m);
+    for (const rec of getMissingRecurringForMonth(month, state.recurring)) {
+      const data = getRecurringDate(month, rec);
+      if (data >= restartDate && data < expected.data) total += rec.importo;
+    }
+    if (key <= lastCountedKey) continue;
+    for (const u of month.uscite) {
+      if (u.tipologia === 'SI' && u.data && u.data >= today && u.data < expected.data) {
+        total += u.importo;
+      }
+    }
+  }
+  return total;
+}
+
 /** Quanto si può spendere al giorno finché non arriva `expected`. `today` è una data YYYY-MM-DD. */
 export function computeDailyBudget(
   state: FinanceState,
@@ -82,9 +112,11 @@ export function computeDailyBudget(
   const currentMonth = state.months[currentKey] ?? createEmptyMonth(year, month);
   const restartDate = state.settings.ripartenza?.data ?? '';
   // Quelle che cadono prima della ripartenza sono già comprese nel saldo inserito
-  const ricorrentiMancanti = getMissingRecurringForMonth(currentMonth, state.recurring)
-    .filter((r) => getRecurringDate(currentMonth, r) >= restartDate)
-    .reduce((sum, r) => sum + r.importo, 0);
+  const ricorrentiMancanti =
+    getMissingRecurringForMonth(currentMonth, state.recurring)
+      .filter((r) => getRecurringDate(currentMonth, r) >= restartDate)
+      .reduce((sum, r) => sum + r.importo, 0) +
+    upcomingFixedExpenses(state, expected, today, lastKey);
   const debiti = timeline.unpaidDebtsTotal;
   const risparmi = totalSetAside(state.goals);
   const disponibile = saldo - bustaNonArrivata - debiti - risparmi - ricorrentiMancanti;

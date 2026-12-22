@@ -46,7 +46,6 @@ export const SalarySplitForm: React.FC<SalarySplitFormProps> = ({ busta, next, o
 
   const fixed = useMemo(() => fixedExpensesUntil(state, next, today), [state, next, today]);
   const fisse = fixed.reduce((sum, f) => sum + f.importo, 0);
-  const laterFixed = fixed.filter((f) => !f.giaTolta).reduce((sum, f) => sum + f.importo, 0);
 
   const goals = (state.goals ?? []).filter((g) => goalProgress(g, monthKey).missing > 0);
   const percent = readAmount(percentText);
@@ -213,8 +212,6 @@ export const SalarySplitForm: React.FC<SalarySplitFormProps> = ({ busta, next, o
               <p>
                 In Home vedrai <strong>{formatCurrency(budget.alGiorno)} al giorno</strong> fino al{' '}
                 {formatDateFull(next.data)}, contando anche quanto avevi già.
-                {laterFixed > 0 &&
-                  ` Da quella cifra non sono ancora tolti ${formatCurrency(laterFixed)} di spese fisse del mese prossimo.`}
               </p>
             )}
           </>

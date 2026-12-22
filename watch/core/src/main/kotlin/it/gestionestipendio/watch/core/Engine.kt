@@ -164,6 +164,34 @@ private fun recurringDate(monthKey: String, rec: Recurring): String {
     return "$monthKey-${day.toString().padStart(2, '0')}"
 }
 
+private fun nextMonthKey(monthKey: String) = YearMonth.parse(monthKey).plusMonths(1).toString()
+
+/** Spese fisse dei mesi dopo quello in corso che cadono prima dello stipendio e che il saldo non conta ancora. */
+private fun upcomingFixedExpenses(
+    state: FinanceState,
+    expected: ExpectedSalary,
+    today: LocalDate,
+    lastCountedKey: String,
+): Double {
+    val restartDate = state.ripartenza?.data.orEmpty()
+    val lastKey = expected.data.take(7)
+    var total = 0.0
+    var key = nextMonthKey(monthKeyOf(today))
+    while (key <= lastKey) {
+        val month = state.months[key] ?: emptyMonth(key)
+        for (rec in missingRecurring(month, state.recurring)) {
+            val date = recurringDate(key, rec)
+            if (date >= restartDate && date < expected.data) total += rec.importo
+        }
+        if (key > lastCountedKey) for (u in month.uscite) {
+            val date = u.data.orEmpty()
+            if (u.tipologia == "SI" && date >= today.toString() && date < expected.data) total += u.importo
+        }
+        key = nextMonthKey(key)
+    }
+    return total
+}
+
 fun computeDailyBudget(
     state: FinanceState,
     timeline: List<ComputedMonth>,
@@ -180,7 +208,8 @@ fun computeDailyBudget(
     val restartDate = state.ripartenza?.data.orEmpty()
     val ricorrentiMancanti = missingRecurring(currentMonth, state.recurring)
         .filter { recurringDate(currentKey, it) >= restartDate }
-        .fold(0.0) { sum, r -> sum + r.importo }
+        .fold(0.0) { sum, r -> sum + r.importo } +
+        upcomingFixedExpenses(state, expected, today, lastKey)
     val debiti = unpaidDebts(state)
     val risparmi = totalSetAside(state.goals)
     val disponibile = saldo - bustaNonArrivata - debiti - risparmi - ricorrentiMancanti

@@ -117,7 +117,7 @@ test('fino allo stipendio: le ricorrenti già passate alla ripartenza non si tol
     id, descrizione: id, importo: 50, giornoTipico, categoria: 'Altro', attiva: true,
   });
   const next = restart({ ...base, recurring: [rec('passata', 5), rec('futura', 28)] }, '2030-12-22', 500);
-  expect(daily(next, '2030-12-22', '2031-01-24', '2031-01').ricorrentiMancanti).toBe(50);
+  expect(daily(next, '2030-12-22', '2031-01-04', '2031-01').ricorrentiMancanti).toBe(50);
 });
 
 test('Drive: la ripartenza arriva sull’altro dispositivo insieme alle sue modifiche', () => {
