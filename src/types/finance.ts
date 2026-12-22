@@ -43,6 +43,8 @@ export interface CategoryDef {
   descrizione: string;
   colore: string;
   icona: string;
+  /** Limite di spesa mensile; assente o 0 = nessun limite. */
+  budgetMensile?: number;
 }
 
 export interface KeywordRule {
@@ -80,6 +82,8 @@ export interface MonthData {
   ricorrentiGenerati?: boolean;
 }
 
+export type FrequenzaRicorrente = 'mensile' | 'trimestrale' | 'annuale';
+
 export interface RecurringItem {
   id: string;
   descrizione: string;
@@ -87,6 +91,20 @@ export interface RecurringItem {
   giornoTipico: number;
   categoria: string;
   attiva: boolean;
+  /** Assente = mensile. */
+  frequenza?: FrequenzaRicorrente;
+  /** Primo mese in cui va pagata (YYYY-MM): da qui si contano trimestri e anni. */
+  meseInizio?: string;
+  /** Ultimo mese in cui può essere pagata (YYYY-MM). */
+  meseFine?: string;
+}
+
+export interface DebtPayment {
+  id: string;
+  data: string;
+  importo: number;
+  /** Spesa creata insieme al pagamento. */
+  expense?: { id: string; monthKey: string };
 }
 
 export interface DebtItem {
@@ -96,6 +114,25 @@ export interface DebtItem {
   stato: StatoDebito;
   note: string;
   data: string | null;
+  /** Importo di ogni rata, se il debito è a rate. */
+  rata?: number;
+  pagamenti?: DebtPayment[];
+}
+
+/** Denaro messo da parte per un obiettivo; negativo se è stato ripreso. */
+export interface GoalDeposit {
+  id: string;
+  data: string;
+  importo: number;
+}
+
+export interface GoalItem {
+  id: string;
+  nome: string;
+  obiettivo: number;
+  /** Mese entro cui raggiungerlo (YYYY-MM). */
+  scadenza?: string;
+  versamenti: GoalDeposit[];
 }
 
 export interface FinanceState {
@@ -106,6 +143,8 @@ export interface FinanceState {
   months: Record<string, MonthData>;
   recurring: RecurringItem[];
   debts: DebtItem[];
+  /** Assente finché non si crea il primo obiettivo. */
+  goals?: GoalItem[];
 }
 
 export interface ComputedMonth {

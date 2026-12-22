@@ -1,4 +1,4 @@
-import type { Expense, FinanceState, MonthData } from '../types/finance';
+import type { DebtItem, Expense, FinanceState, GoalItem, MonthData } from '../types/finance';
 
 /** Quale versione vince quando lo stesso campo è stato modificato su entrambi i lati. */
 export type MergePreference = 'local' | 'remote';
@@ -68,7 +68,8 @@ class Merger {
     base: T[] | undefined,
     local: T[],
     remote: T[],
-    alias?: (item: T) => string | undefined
+    alias?: (item: T) => string | undefined,
+    mergeItem: (base: T | undefined, local: T, remote: T) => T = this.object.bind(this)
   ): T[] {
     if (base && deepEqual(base, local)) return remote;
     if (deepEqual(local, remote) || (base && deepEqual(base, remote))) return local;
@@ -92,7 +93,7 @@ class Merger {
     const merged = new Map<string, T>();
     for (const [key, remoteItem] of r) {
       const localItem = l.get(key);
-      if (localItem) merged.set(key, this.object(b.get(key), localItem, remoteItem));
+      if (localItem) merged.set(key, mergeItem(b.get(key), localItem, remoteItem));
       else if (this.keepOneSided(b.get(key), remoteItem)) merged.set(key, remoteItem);
     }
 
@@ -107,6 +108,16 @@ class Merger {
       if (merged.has(key)) previous = key;
     }
     return order.map((key) => merged.get(key)!);
+  }
+
+  /** Pagamenti o versamenti registrati su dispositivi diversi si sommano, invece di essere un conflitto. */
+  withPayments<K extends string, T extends Entity & { [P in K]?: Entity[] }>(key: K) {
+    return (base: T | undefined, local: T, remote: T): T => {
+      const rest = (item: T): T => ({ ...item, [key]: undefined });
+      const merged = this.object(base && rest(base), rest(local), rest(remote));
+      if (!local[key] && !remote[key]) return merged;
+      return { ...merged, [key]: this.list(base?.[key], local[key] ?? [], remote[key] ?? []) };
+    };
   }
 
   month(base: MonthData | undefined, local: MonthData, remote: MonthData): MonthData {
@@ -164,8 +175,26 @@ export function mergeStates(
     ),
     months: m.months(base?.months, local.months, remote.months),
     recurring: m.list(base?.recurring, local.recurring, remote.recurring),
-    debts: m.list(base?.debts, local.debts, remote.debts),
+    debts: m.list(
+      base?.debts,
+      local.debts,
+      remote.debts,
+      undefined,
+      m.withPayments<'pagamenti', DebtItem>('pagamenti')
+    ),
   };
+  // Se manca da un lato, quel dispositivo ha una versione dell'app che non conosce gli obiettivi
+  const goals =
+    local.goals && remote.goals
+      ? m.list(
+          base?.goals,
+          local.goals,
+          remote.goals,
+          undefined,
+          m.withPayments<'versamenti', GoalItem>('versamenti')
+        )
+      : (local.goals ?? remote.goals);
+  if (goals) state.goals = goals;
   return { state, conflicts: m.conflicts };
 }
 
@@ -185,7 +214,8 @@ export function hasNoFinancialData(state: FinanceState): boolean {
   return (
     Object.keys(withoutGenerated(state).months).length === 0 &&
     state.recurring.length === 0 &&
-    state.debts.length === 0
+    state.debts.length === 0 &&
+    !state.goals?.length
   );
 }
 

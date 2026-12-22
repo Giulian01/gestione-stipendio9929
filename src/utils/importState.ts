@@ -29,6 +29,11 @@ export function parseJsonBackup(jsonText: string): FinanceState {
     typeof parsed.settings.tassoAnnuoPercent === 'number' &&
     (parsed.settings.ripartenza === undefined || isBalanceRestart(parsed.settings.ripartenza)) &&
     [parsed.categories, parsed.keywordRules, parsed.recurring, parsed.debts].every(isListOfItems) &&
+    (parsed.goals === undefined ||
+      (isListOfItems(parsed.goals) &&
+        (parsed.goals as Record<string, unknown>[]).every(
+          (g) => typeof g.obiettivo === 'number' && isListOfItems(g.versamenti)
+        ))) &&
     isRecord(parsed.months) &&
     Object.entries(parsed.months).every(
       ([key, month]) =>
@@ -46,16 +51,21 @@ export function parseJsonBackup(jsonText: string): FinanceState {
   return parsed as unknown as FinanceState;
 }
 
-/** Abbina ogni elemento attuale a uno importato: prima per id, poi per nome, al massimo uno a uno. */
+/**
+ * Abbina ogni elemento attuale a uno importato: prima per id, poi per nome, al massimo uno a uno.
+ * `previous` dà, per ogni id importato, l'elemento attuale corrispondente.
+ */
 function matchItems<T extends { id: string }>(
   current: T[],
   imported: T[],
   nameOf: (item: T) => string
-): { unmatched: T[]; newIds: Map<string, string> } {
+): { unmatched: T[]; newIds: Map<string, string>; previous: Map<string, T> } {
   const free = new Map(imported.map((item) => [item.id, item]));
+  const previous = new Map<string, T>();
   const byName: T[] = [];
   for (const item of current) {
-    if (!free.delete(item.id)) byName.push(item);
+    if (free.delete(item.id)) previous.set(item.id, item);
+    else byName.push(item);
   }
   const unmatched: T[] = [];
   const newIds = new Map<string, string>();
@@ -66,11 +76,12 @@ function matchItems<T extends { id: string }>(
     if (same) {
       free.delete(same.id);
       newIds.set(item.id, same.id);
+      previous.set(same.id, item);
     } else {
       unmatched.push(item);
     }
   }
-  return { unmatched, newIds };
+  return { unmatched, newIds, previous };
 }
 
 /**
@@ -115,7 +126,10 @@ export function mergeExcelImport(current: FinanceState, imported: FinanceState):
         : imported.settings.saldoInizialePrimoMese,
     },
     categories: [
-      ...imported.categories,
+      ...imported.categories.map((c) => ({
+        ...c,
+        budgetMensile: current.categories.find((other) => other.nome === c.nome)?.budgetMensile,
+      })),
       ...current.categories.filter((c) => !importedCategories.has(c.nome)),
     ],
     // Le regole aggiunte nell'app restano davanti: vale la prima che corrisponde.
@@ -124,8 +138,22 @@ export function mergeExcelImport(current: FinanceState, imported: FinanceState):
       ...imported.keywordRules,
     ],
     months,
-    recurring: [...imported.recurring, ...recurring.unmatched],
-    debts: [...imported.debts, ...debts.unmatched],
+    // L'Excel non conosce frequenza, rate e pagamenti: restano quelli dell'app
+    recurring: [
+      ...imported.recurring.map((r) => {
+        const { frequenza, meseInizio, meseFine } = recurring.previous.get(r.id) ?? {};
+        return { ...r, frequenza, meseInizio, meseFine };
+      }),
+      ...recurring.unmatched,
+    ],
+    debts: [
+      ...imported.debts.map((d) => {
+        const { rata, pagamenti } = debts.previous.get(d.id) ?? {};
+        return { ...d, rata, pagamenti };
+      }),
+      ...debts.unmatched,
+    ],
+    ...(current.goals && { goals: current.goals }),
   };
 }
 

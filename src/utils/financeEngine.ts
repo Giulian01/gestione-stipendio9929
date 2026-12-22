@@ -7,8 +7,10 @@ import type {
   MonthData,
   RecurringItem,
 } from '../types/finance';
+import { residualDebt } from './debts';
 import { netAfterRestart, restartMonthKey, salaryAfterRestart } from './balanceRestart';
 import { normalizeKey } from './normalizer';
+import { isDueInMonth } from './recurrence';
 
 export function makeMonthKey(year: number, month: number): string {
   return `${year}-${String(month).padStart(2, '0')}`;
@@ -102,9 +104,7 @@ export function isInvestmentExpense(expense: Expense, rules: KeywordRule[]): boo
 }
 
 export function computeUnpaidDebtsTotal(debts: DebtItem[]): number {
-  return debts
-    .filter((d) => d.stato !== 'Saldato')
-    .reduce((sum, d) => sum + d.importo, 0);
+  return debts.reduce((sum, d) => sum + residualDebt(d), 0);
 }
 
 export function computeTimeline(state: FinanceState): {
@@ -242,7 +242,7 @@ export function getMissingRecurringForMonth(
   }
 
   return recurring.filter((rec) => {
-    if (!rec.attiva || linkedIds.has(rec.id)) return false;
+    if (!rec.attiva || linkedIds.has(rec.id) || !isDueInMonth(rec, monthData.monthKey)) return false;
     const key = normalizeKey(rec.descrizione);
     const available = unlinkedByKey.get(key) ?? 0;
     if (available > 0) {
