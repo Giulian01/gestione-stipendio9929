@@ -1,0 +1,79 @@
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+    kotlin("android")
+    kotlin("plugin.compose")
+}
+
+/**
+ * La chiave di firma sta fuori dal repository. Il percorso del file keystore.properties
+ * (storeFile, storePassword, keyAlias, keyPassword) si passa con -Pfirma=/percorso/keystore.properties.
+ */
+val signingFile = (findProperty("firma") as String?)?.let(::file)
+
+android {
+    namespace = "it.gestionestipendio.watch"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "it.gestionestipendio.watch"
+        minSdk = 30
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1"
+    }
+
+    signingConfigs {
+        if (signingFile != null) create("release") {
+            val props = Properties().apply { signingFile.inputStream().use(::load) }
+            storeFile = signingFile.resolveSibling(props.getProperty("storeFile"))
+            storePassword = props.getProperty("storePassword")
+            keyAlias = props.getProperty("keyAlias")
+            keyPassword = props.getProperty("keyPassword")
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    buildFeatures { compose = true }
+    testOptions.unitTests.isIncludeAndroidResources = true
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation("androidx.activity:activity-compose:1.11.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
+    implementation("androidx.wear.compose:compose-material3:1.6.2")
+    implementation("androidx.wear.compose:compose-foundation:1.6.2")
+    implementation("androidx.wear.compose:compose-navigation:1.6.2")
+    implementation("androidx.wear:wear-input:1.2.0")
+    implementation("androidx.wear:wear-remote-interactions:1.1.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.5")
+    implementation("androidx.concurrent:concurrent-futures:1.3.0")
+    implementation("androidx.wear.tiles:tiles:1.6.2")
+    implementation("androidx.wear.protolayout:protolayout:1.4.2")
+    implementation("androidx.wear.protolayout:protolayout-material3:1.4.2")
+    implementation("androidx.wear.watchface:watchface-complications-data-source-ktx:1.2.1")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("androidx.compose.ui:ui-test-junit4:1.9.4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest:1.9.4")
+}

@@ -1,0 +1,95 @@
+package it.gestionestipendio.watch
+
+import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import androidx.wear.tiles.TileService
+import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import it.gestionestipendio.watch.core.OAuthClient
+import it.gestionestipendio.watch.core.WatchRepository
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+class WatchApp : Application() {
+    val repository by lazy { WatchRepository(File(filesDir, "dati")) }
+
+    override fun onCreate() {
+        super.onCreate()
+        SyncWorker.schedulePeriodic(this)
+    }
+}
+
+val Context.repository: WatchRepository get() = (applicationContext as WatchApp).repository
+
+/** Ridisegna riquadro e quadrante dopo ogni cambiamento dei dati. */
+fun refreshSurfaces(context: Context) {
+    TileService.getUpdater(context).requestUpdate(BudgetTileService::class.java)
+    ComplicationDataSourceUpdateRequester
+        .create(context, ComponentName(context, BudgetComplicationService::class.java))
+        .requestUpdateAll()
+}
+
+/** Sincronizza appena c'è rete, anche ad app chiusa. */
+class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val repository = applicationContext.repository
+        if (!repository.loggedIn) return@withContext Result.success()
+        try {
+            repository.sync()
+            refreshSurfaces(applicationContext)
+            Result.success()
+        } catch (_: IOException) {
+            Result.retry()
+        } catch (_: Exception) {
+            // Serve un intervento: l'app lo spiega alla prossima apertura
+            Result.failure()
+        }
+    }
+
+    companion object {
+        private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+
+        fun runSoon(context: Context) {
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "sincronizza",
+                ExistingWorkPolicy.APPEND_OR_REPLACE,
+                OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(online).build(),
+            )
+        }
+
+        fun schedulePeriodic(context: Context) {
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                "sincronizza-periodico",
+                ExistingPeriodicWorkPolicy.KEEP,
+                PeriodicWorkRequestBuilder<SyncWorker>(3, TimeUnit.HOURS).setConstraints(online).build(),
+            )
+        }
+    }
+}
+
+class ClientReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getStringExtra("id")?.trim().orEmpty()
+        val secret = intent.getStringExtra("secret")?.trim().orEmpty()
+        if (!id.endsWith(".apps.googleusercontent.com") || secret.isEmpty()) {
+            setResult(1, "DATI NON VALIDI", null)
+            return
+        }
+        context.repository.client = OAuthClient(id, secret)
+        setResult(0, "CONFIGURATO", null)
+    }
+}

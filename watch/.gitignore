@@ -1,0 +1,8 @@
+.gradle
+.kotlin
+build
+local.properties
+# La chiave di firma non va mai nel repository, che è pubblico
+*.jks
+*.keystore
+keystore.properties
