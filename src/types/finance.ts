@@ -9,8 +9,17 @@ export interface AppSettings {
   saldoInizialePrimoMese: number;
   mostraLiquiditaNetta: boolean;
   autoGeneraRicorrenti: boolean;
-  /** Giorno del mese in cui arriva lo stipendio; assente finché l'utente non lo sceglie. */
+  /** Giorno del mese in cui di solito arriva lo stipendio, per proporre la data successiva. */
   giornoStipendio?: number;
+  /** Stipendio non ancora arrivato; assente finché l'utente non lo imposta. */
+  stipendioAtteso?: ExpectedSalary;
+}
+
+export interface ExpectedSalary {
+  /** Data prevista, YYYY-MM-DD. */
+  data: string;
+  /** Mese a cui appartiene la busta paga attesa. */
+  monthKey: string;
 }
 
 export interface CategoryDef {

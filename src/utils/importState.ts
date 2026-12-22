@@ -101,6 +101,7 @@ export function mergeExcelImport(current: FinanceState, imported: FinanceState):
       mostraLiquiditaNetta: current.settings.mostraLiquiditaNetta,
       autoGeneraRicorrenti: current.settings.autoGeneraRicorrenti,
       giornoStipendio: current.settings.giornoStipendio,
+      stipendioAtteso: current.settings.stipendioAtteso,
       saldoInizialePrimoMese: keepsFirstMonth
         ? current.settings.saldoInizialePrimoMese
         : imported.settings.saldoInizialePrimoMese,
