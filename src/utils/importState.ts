@@ -27,6 +27,8 @@ export function parseJsonBackup(jsonText: string): FinanceState {
     typeof parsed.settings.annoLavoro === 'number' &&
     typeof parsed.settings.saldoInizialePrimoMese === 'number' &&
     typeof parsed.settings.tassoAnnuoPercent === 'number' &&
+    (parsed.settings.risparmioPercent === undefined ||
+      typeof parsed.settings.risparmioPercent === 'number') &&
     (parsed.settings.ripartenza === undefined || isBalanceRestart(parsed.settings.ripartenza)) &&
     [parsed.categories, parsed.keywordRules, parsed.recurring, parsed.debts].every(isListOfItems) &&
     (parsed.goals === undefined ||
@@ -120,6 +122,7 @@ export function mergeExcelImport(current: FinanceState, imported: FinanceState):
       autoGeneraRicorrenti: current.settings.autoGeneraRicorrenti,
       giornoStipendio: current.settings.giornoStipendio,
       stipendioAtteso: current.settings.stipendioAtteso,
+      risparmioPercent: current.settings.risparmioPercent,
       ripartenza: current.settings.ripartenza,
       promemoriaGiorni: current.settings.promemoriaGiorni,
       saldoInizialePrimoMese: keepsFirstMonth

@@ -28,6 +28,7 @@ import {
 import { formatCurrency } from '../utils/formatters';
 import { payDebt as applyPayment, removePayment, type PaymentInput } from '../utils/debts';
 import { normalizeTypo, slugifyId } from '../utils/normalizer';
+import { addDeposits, removeDeposits } from '../utils/salarySplit';
 import { saveSafetyCopy } from '../utils/safetyCopies';
 
 const STORAGE_KEY = 'gestione_stipendio_pwa_v1';
@@ -118,6 +119,8 @@ interface FinanceContextValue {
   /** Mette da parte del denaro, o lo riprende se l'importo è negativo. */
   addGoalDeposit: (goalId: string, deposit: Omit<GoalDeposit, 'id'>) => void;
   deleteGoalDeposit: (goalId: string, depositId: string) => void;
+  /** Mette da parte le cifre scelte per ogni obiettivo e ricorda la percentuale; si può annullare. */
+  splitSalary: (amounts: Record<string, number>, risparmioPercent: number, data: string) => void;
   /** Sostituisce i dati dopo averne salvata una copia; false se la copia non riesce. */
   replaceState: (newState: FinanceState, reason: string) => boolean;
   resetToInitialSeed: () => boolean;
@@ -696,6 +699,28 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [applyWithUndo]
   );
 
+  const splitSalary = useCallback(
+    (amounts: Record<string, number>, risparmioPercent: number, data: string) => {
+      const total = Object.values(amounts).reduce((sum, v) => sum + v, 0);
+      if (!(total > 0)) {
+        updateSettings({ risparmioPercent });
+        return;
+      }
+      const id = `vers-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const previousPercent = stateRef.current.settings.risparmioPercent;
+      const withPercent = (prev: FinanceState, percent?: number): FinanceState => ({
+        ...prev,
+        settings: { ...prev.settings, risparmioPercent: percent },
+      });
+      applyWithUndo(
+        `${formatCurrency(total)} messi da parte`,
+        (prev) => withPercent(addDeposits(prev, amounts, data, id), risparmioPercent),
+        (prev) => withPercent(removeDeposits(prev, id), previousPercent)
+      );
+    },
+    [applyWithUndo, updateSettings]
+  );
+
   // Dopo una sostituzione dei dati l'ultima eliminazione non è più annullabile
   const replaceState = useCallback((newState: FinanceState, reason: string) => {
     if (!saveSafetyCopy(stateRef.current, reason)) return false;
@@ -751,6 +776,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       deleteGoal,
       addGoalDeposit,
       deleteGoalDeposit,
+      splitSalary,
       replaceState,
       resetToInitialSeed,
       driveSync,
@@ -793,6 +819,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       deleteGoal,
       addGoalDeposit,
       deleteGoalDeposit,
+      splitSalary,
       replaceState,
       resetToInitialSeed,
       driveSync,

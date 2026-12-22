@@ -202,7 +202,7 @@ const GoalRow: React.FC<{ goal: GoalItem; onOpen: (dialog: Dialog) => void }> = 
   );
 };
 
-const GoalForm: React.FC<{ goal?: GoalItem; onClose: () => void }> = ({ goal, onClose }) => {
+export const GoalForm: React.FC<{ goal?: GoalItem; onClose: () => void }> = ({ goal, onClose }) => {
   const { addGoal, updateGoal } = useFinance();
   const [nome, setNome] = useState(goal?.nome ?? '');
   const [amount, setAmount] = useState(goal ? formatAmountInput(goal.obiettivo) : '');
