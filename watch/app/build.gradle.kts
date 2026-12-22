@@ -22,6 +22,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1"
+        buildConfigField("String", "GOOGLE_AUTH_URL", "\"https://oauth2.googleapis.com\"")
+        buildConfigField("String", "GOOGLE_API_URL", "\"https://www.googleapis.com\"")
     }
 
     signingConfigs {
@@ -35,6 +37,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            // -PgoogleFinto=http://10.0.2.2:8099 per provare sull'emulatore senza un account vero
+            (findProperty("googleFinto") as String?)?.let {
+                buildConfigField("String", "GOOGLE_AUTH_URL", "\"$it\"")
+                buildConfigField("String", "GOOGLE_API_URL", "\"$it\"")
+            }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -47,8 +56,19 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
-    testOptions.unitTests.isIncludeAndroidResources = true
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    testOptions.unitTests {
+        isIncludeAndroidResources = true
+        // Robolectric legge l'indirizzo dei buffer per disegnare il testo curvo dell'orologio
+        all {
+            it.jvmArgs("--add-opens=java.base/java.nio=ALL-UNNAMED")
+            it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+            it.systemProperty("roborazzi.test.record", "true")
+        }
+    }
 }
 
 kotlin {
@@ -74,6 +94,8 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.50.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.50.0")
     testImplementation("androidx.compose.ui:ui-test-junit4:1.9.4")
     debugImplementation("androidx.compose.ui:ui-test-manifest:1.9.4")
 }

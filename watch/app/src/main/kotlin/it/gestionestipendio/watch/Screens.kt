@@ -25,8 +25,9 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.CompactButton
+import androidx.wear.compose.material3.CompactButtonDefaults
 import androidx.wear.compose.material3.ColorScheme
-import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
@@ -53,19 +54,10 @@ fun WatchTheme(content: @Composable () -> Unit) = MaterialTheme(
 )
 
 @Composable
-private fun ListScreen(
-    edgeButton: (@Composable () -> Unit)? = null,
-    content: TransformingLazyColumnScope.() -> Unit,
-) {
+private fun ListScreen(content: TransformingLazyColumnScope.() -> Unit) {
     val listState = rememberTransformingLazyColumnState()
-    if (edgeButton == null) {
-        ScreenScaffold(scrollState = listState) { padding ->
-            TransformingLazyColumn(state = listState, contentPadding = padding, content = content)
-        }
-    } else {
-        ScreenScaffold(scrollState = listState, edgeButton = { edgeButton() }) { padding ->
-            TransformingLazyColumn(state = listState, contentPadding = padding, content = content)
-        }
+    ScreenScaffold(scrollState = listState) { padding ->
+        TransformingLazyColumn(state = listState, contentPadding = padding, content = content)
     }
 }
 
@@ -97,9 +89,7 @@ fun HomeScreen(state: UiState, onAdd: () -> Unit, onSync: () -> Unit, onLogin: (
     val summary = remember(state.snapshot, state.today) { state.snapshot?.let { Summary(it, state.today) } }
     val error = MaterialTheme.colorScheme.error
     val primary = MaterialTheme.colorScheme.primary
-    ListScreen(
-        edgeButton = summary?.let { { EdgeButton(onClick = onAdd) { Text("Aggiungi") } } },
-    ) {
+    ListScreen {
         if (summary == null) {
             note(if (state.syncing) "Scarico i dati…" else "Nessun dato ancora scaricato")
         } else {
@@ -121,6 +111,11 @@ fun HomeScreen(state: UiState, onAdd: () -> Unit, onSync: () -> Unit, onLogin: (
                 }
             }
             note(summary.periodo ?: "Imposta la data dello stipendio dall'app sul telefono")
+            item {
+                Button(onClick = onAdd, Modifier.fillMaxWidth()) {
+                    Text("Aggiungi spesa", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                }
+            }
             row("Spese di ${monthName(state.today)}", formatEuro(summary.speseMese))
             if (summary.principale != null) {
                 row(if (summary.senzaDebiti) "Saldo senza i debiti" else "Saldo", formatEuro(summary.saldo))
@@ -262,7 +257,7 @@ fun AmountScreen(draft: Draft, onDone: (Double) -> Unit) {
                 onClick = { onDone(value) },
                 enabled = value > 0,
                 modifier = Modifier.fillMaxWidth(0.42f),
-                contentPadding = ButtonDefaults.CompactButtonContentPadding,
+                contentPadding = CompactButtonDefaults.ContentPadding,
             ) { Text("OK", Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
         }
     }
@@ -278,7 +273,7 @@ fun ConfirmScreen(
 ) {
     val draft = state.draft
     val category = draft.catManuale ?: matchCategory(draft.descrizione, state.snapshot?.state?.rules.orEmpty())
-    ListScreen(edgeButton = { EdgeButton(onClick = onSave, enabled = draft.importo != null) { Text("Salva") } }) {
+    ListScreen {
         item {
             TextButton(onClick = onAmount, Modifier.fillMaxWidth()) {
                 Text(
@@ -290,17 +285,29 @@ fun ConfirmScreen(
             }
         }
         item {
-            FilledTonalButton(onClick = onDescription, Modifier.fillMaxWidth(), secondaryLabel = { Text("Descrizione") }) {
-                Text(draft.descrizione.ifEmpty { "Aggiungi" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Button(onClick = onSave, Modifier.fillMaxWidth(), enabled = draft.importo != null) {
+                Text("Salva", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             }
         }
-        item {
-            FilledTonalButton(onClick = onCategory, Modifier.fillMaxWidth(), secondaryLabel = { Text("Categoria") }) {
-                Text(category, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
+        item { ChoiceButton(draft.descrizione.ifEmpty { "Scrivi cos'è" }, "Cambia descrizione", onDescription) }
+        item { ChoiceButton(category, "Cambia categoria", onCategory) }
     }
 }
+
+/** Basso, così tutte le scelte stanno in una schermata. */
+@Composable
+private fun ChoiceButton(text: String, action: String, onClick: () -> Unit) =
+    CompactButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.filledTonalButtonColors(),
+    ) {
+        Text(
+            text,
+            Modifier.fillMaxWidth().semantics { contentDescription = "$action: $text" },
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+        )
+    }
 
 @Composable
 fun CategoryScreen(state: UiState, onPick: (String?) -> Unit) = ListScreen {

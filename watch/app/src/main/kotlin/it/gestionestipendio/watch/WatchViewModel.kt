@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import it.gestionestipendio.watch.core.DeviceCode
 import it.gestionestipendio.watch.core.FrequentExpense
+import it.gestionestipendio.watch.core.HttpFailure
 import it.gestionestipendio.watch.core.LoginRequired
 import it.gestionestipendio.watch.core.NewExpense
 import it.gestionestipendio.watch.core.PollResult
@@ -91,7 +92,7 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun describe(e: Exception): String =
-        if (e is IOException) "Senza connessione" else e.message ?: "Errore imprevisto"
+        if (e is IOException && e !is HttpFailure) "Senza connessione" else e.message ?: "Errore imprevisto"
 
     fun startLogin() {
         loginJob?.cancel()

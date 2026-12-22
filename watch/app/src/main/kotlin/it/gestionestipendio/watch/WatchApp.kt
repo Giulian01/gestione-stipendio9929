@@ -16,6 +16,8 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import it.gestionestipendio.watch.core.DriveApi
+import it.gestionestipendio.watch.core.GoogleAuth
 import it.gestionestipendio.watch.core.OAuthClient
 import it.gestionestipendio.watch.core.WatchRepository
 import java.io.File
@@ -25,7 +27,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class WatchApp : Application() {
-    val repository by lazy { WatchRepository(File(filesDir, "dati")) }
+    val repository by lazy {
+        WatchRepository(File(filesDir, "dati"), GoogleAuth(BuildConfig.GOOGLE_AUTH_URL), DriveApi(BuildConfig.GOOGLE_API_URL))
+    }
 
     override fun onCreate() {
         super.onCreate()
