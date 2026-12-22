@@ -21,7 +21,7 @@ export const HomeHero: React.FC<{ onOpenMonth: (monthKey: string) => void }> = (
   const monthName = MONTH_NAMES_IT[Number(currentKey.split('-')[1]) - 1].toLowerCase();
 
   const pendingSalary = state.settings.stipendioAtteso;
-  const pendingAmount = pendingSalary ? state.months[pendingSalary.monthKey]?.bustaPaga ?? 0 : 0;
+  const pendingAmount = pendingSalary ? timeline.byKey[pendingSalary.monthKey]?.bustaNelSaldo ?? 0 : 0;
 
   const notes = [
     showNet && debts > 0 && `Già tolti ${formatCurrency(debts)} di debiti`,
