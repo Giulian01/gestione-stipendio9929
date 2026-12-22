@@ -18,6 +18,7 @@ import {
 import {
   AlertCircle,
   ArrowDownLeft,
+  ArrowRight,
   ArrowUpRight,
   Landmark,
   PiggyBank,
@@ -38,6 +39,7 @@ import {
   MONTH_NAMES_IT,
   MONTH_SHORT_IT,
 } from '../../utils/formatters';
+import { latestReviewYear } from '../../utils/yearReview';
 import { BalanceRestartCard } from '../BalanceRestartCard';
 import { BudgetCard } from '../BudgetCard';
 import { DailyBudgetCard } from '../DailyBudgetCard';
@@ -50,11 +52,13 @@ import type { AppTab } from '../Layout';
 interface DashboardViewProps {
   onNavigateTab: (tab: AppTab, monthKey?: string) => void;
   onEditExpense: (target: QuickAddEditTarget) => void;
+  onOpenYearReview: (year: number) => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigateTab,
   onEditExpense,
+  onOpenYearReview,
 }) => {
   const { state, timeline } = useFinance();
   const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
@@ -167,6 +171,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
   }, [selectedMonthKey, state.months, timeline.byKey, state.keywordRules]);
 
+  const reviewYear = latestReviewYear(timeline.orderedMonths, getCurrentMonthKey());
+
   const showNet = state.settings.mostraLiquiditaNetta;
 
   return (
@@ -203,6 +209,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {reviewYear !== null && (
+            <button
+              type="button"
+              onClick={() => onOpenYearReview(reviewYear)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-500"
+            >
+              Com&apos;è andato il {reviewYear}
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
           <select
             aria-label="Filtra anno"
             value={selectedYear}

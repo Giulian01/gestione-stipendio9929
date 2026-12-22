@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -20,13 +20,26 @@ import {
 import { formatCurrency, formatPercent, MONTH_SHORT_IT } from '../../utils/formatters';
 import { normalizeKey } from '../../utils/normalizer';
 import { MonthComparisonCard } from '../MonthComparisonCard';
+import { YearReviewCard } from '../YearReviewCard';
 import { CategoryIcon } from '../ui/CategoryBadge';
 
-export const AnalysisView: React.FC = () => {
+interface AnalysisViewProps {
+  /** Apre la scheda sul riepilogo di questo anno. */
+  reviewYear?: number | null;
+}
+
+export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null }) => {
   const { state, timeline } = useFinance();
-  const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
+  const [selectedYear, setSelectedYear] = useState<number>(
+    () => reviewYear ?? new Date().getFullYear()
+  );
+  const yearSection = useRef<HTMLElement>(null);
   const [onlyRelevant, setOnlyRelevant] = useState<boolean>(false);
   const [descQuery, setDescQuery] = useState('');
+
+  useEffect(() => {
+    if (reviewYear !== null) yearSection.current?.scrollIntoView();
+  }, [reviewYear]);
 
   const yearMonths = useMemo(
     () => timeline.orderedMonths.filter((m) => m.year === selectedYear),
@@ -165,7 +178,10 @@ export const AnalysisView: React.FC = () => {
       <MonthComparisonCard />
 
       {/* Header */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <section
+        ref={yearSection}
+        className="flex scroll-mt-20 flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+      >
         <div>
           <h1 className="text-xl font-bold tracking-tight">Analisi &amp; Statistiche · {selectedYear}</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -186,6 +202,8 @@ export const AnalysisView: React.FC = () => {
           ))}
         </select>
       </section>
+
+      <YearReviewCard year={selectedYear} onSelectYear={setSelectedYear} />
 
       {/* Typology Comparison & Investment Simulator */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
