@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Sparkles, TrendingUp } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import type { Expense, TipologiaSpesa } from '../types/finance';
-import { makeMonthKey, matchCategory } from '../utils/financeEngine';
+import { getCurrentMonthKey, makeMonthKey, matchCategory, toLocalIsoDate } from '../utils/financeEngine';
 import { MONTH_NAMES_IT } from '../utils/formatters';
 import { CategoryBadge } from './ui/CategoryBadge';
 import { ModalDialog } from './ui/ModalDialog';
@@ -29,7 +29,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
 
   const [mode, setMode] = useState<'uscita' | 'entrata'>('uscita');
   const [monthKey, setMonthKey] = useState(defaultMonthKey);
-  const [data, setData] = useState(() => new Date().toISOString().slice(0, 10));
+  const [data, setData] = useState(() => toLocalIsoDate(new Date()));
   const [noDate, setNoDate] = useState(false);
   const [descrizione, setDescrizione] = useState('');
   const [importoStr, setImportoStr] = useState('');
@@ -46,7 +46,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
       const exp = editTarget.expense;
       setMode('uscita');
       setMonthKey(editTarget.monthKey);
-      setData(exp.data ?? new Date().toISOString().slice(0, 10));
+      setData(exp.data ?? toLocalIsoDate(new Date()));
       setNoDate(exp.data === null);
       setDescrizione(exp.descrizione);
       setIsRefund(exp.importo < 0);
@@ -57,13 +57,11 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     } else {
       setMode('uscita');
       setMonthKey(defaultMonthKey);
-      const [y, m] = defaultMonthKey.split('-').map(Number);
-      const today = new Date();
-      if (today.getFullYear() === y && today.getMonth() + 1 === m) {
-        setData(today.toISOString().slice(0, 10));
-      } else {
-        setData(`${defaultMonthKey}-01`);
-      }
+      setData(
+        defaultMonthKey === getCurrentMonthKey()
+          ? toLocalIsoDate(new Date())
+          : `${defaultMonthKey}-01`
+      );
       setNoDate(false);
       setDescrizione('');
       setImportoStr('');
@@ -97,12 +95,18 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
 
   const monthOptions = useMemo(() => {
     const keys = new Set(Object.keys(state.months));
-    const currentYear = state.settings.annoLavoro;
-    for (let m = 1; m <= 12; m++) {
-      keys.add(makeMonthKey(currentYear, m));
+    const years = new Set([
+      state.settings.annoLavoro,
+      Number(getCurrentMonthKey().split('-')[0]),
+      Number(defaultMonthKey.split('-')[0]),
+    ]);
+    for (const year of years) {
+      for (let m = 1; m <= 12; m++) {
+        keys.add(makeMonthKey(year, m));
+      }
     }
     return Array.from(keys).sort();
-  }, [state.months, state.settings.annoLavoro]);
+  }, [state.months, state.settings.annoLavoro, defaultMonthKey]);
 
   const handleCatManualeChange = (val: string) => {
     setCatManuale(val);

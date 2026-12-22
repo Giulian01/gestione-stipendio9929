@@ -12,6 +12,7 @@ React + Vite + TypeScript, Tailwind CSS v4, Recharts, Lucide, SheetJS (`xlsx`), 
 | `npm run extract-seed` | Rigenera `src/data/initialSeed.ts` da `data/GESTIONE STIPENDIO.xlsx` |
 | `npm run build` | Controllo TypeScript + build di produzione + service worker |
 | `npm run preview` | Anteprima della build |
+| `npm test` | Test automatici dei calcoli (saldi, ricorrenti, debiti) con dati inventati |
 
 ## Deploy su Vercel
 1. Pubblica il repository su GitHub, poi su [vercel.com/new](https://vercel.com/new) importalo: il preset **Vite** viene rilevato da `vercel.json`.
