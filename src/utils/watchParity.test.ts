@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import type { Expense, ExtraIncome, FinanceState, MonthData, RecurringItem } from '../types/finance';
 import watchSync from '../../watch/core/src/test/resources/sync.json';
 import { createBalanceRestart } from './balanceRestart';
-import { computeDailyBudget } from './dailyBudget';
+import { computeDailyBudget, nextMonthKey } from './dailyBudget';
 import { computeTimeline, createEmptyMonth, makeMonthKey } from './financeEngine';
 import { getFrequentExpenses } from './frequentExpenses';
 import { mergeStates } from './stateMerge';
@@ -29,7 +29,8 @@ function createRandom(seed: number) {
 const NAMES = ['Bar', 'bar ', 'Supermercato', 'Benzina  IP', 'Palestra', 'Cinema', 'PAC mensile', 'Più libri', ''];
 const CATEGORIES = ['Cibo', 'Auto', 'Svago', 'Investimenti', 'Altro'];
 
-function randomCase(seed: number) {
+/** Con `late` si aspetta il mese prossimo la busta di questo mese, come per gli stipendi in ritardo. */
+function randomCase(seed: number, late = false) {
   const r = createRandom(seed);
   const day = (key: string) => `${key}-${String(r.int(1, 28)).padStart(2, '0')}`;
   const recurring: RecurringItem[] = Array.from({ length: r.int(0, 5) }, (_, i) => ({
@@ -125,8 +126,10 @@ function randomCase(seed: number) {
   }
   const month = Number(today.slice(5, 7));
   const salaryMonth = makeMonthKey(2030, Math.max(1, Math.min(12, month + r.int(-1, 1))));
-  const expected = { data: day(r.chance(0.2) ? today.slice(0, 7) : salaryMonth), monthKey: salaryMonth };
-  if (r.chance(0.8)) state.settings.stipendioAtteso = expected;
+  const expected = late
+    ? { data: day(nextMonthKey(today.slice(0, 7))), monthKey: today.slice(0, 7) }
+    : { data: day(r.chance(0.2) ? today.slice(0, 7) : salaryMonth), monthKey: salaryMonth };
+  if (late || r.chance(0.8)) state.settings.stipendioAtteso = expected;
 
   const timeline = computeTimeline(state);
   const latest = timeline.orderedMonths.at(-1)?.saldoFinale ?? state.settings.saldoInizialePrimoMese;
@@ -146,6 +149,7 @@ function randomCase(seed: number) {
 
 test("i calcoli dell'orologio partono dagli stessi risultati della PWA", async () => {
   const cases = Array.from({ length: 60 }, (_, i) => randomCase(i + 1));
+  for (let seed = 61; seed <= 100; seed++) cases.push(randomCase(seed, true));
   // Se cambia, aggiorna con `npx vitest run -u` e adegua watch/core/.../Engine.kt
   await expect(JSON.stringify(cases) + '\n').toMatchFileSnapshot(
     '../../watch/core/src/test/resources/parity.json'

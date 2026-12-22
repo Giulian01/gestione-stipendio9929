@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import type { FinanceState, MonthData } from '../types/finance';
 import { computeDailyBudget, salaryAfter, suggestSalaryDate } from './dailyBudget';
-import { computeTimeline, createEmptyMonth } from './financeEngine';
+import { computeTimeline, createEmptyMonth, generateMissingRecurringForMonth } from './financeEngine';
 
 const month = (year: number, m: number, bustaPaga: number, spesa = 0): MonthData => ({
   ...createEmptyMonth(year, m),
@@ -66,4 +66,24 @@ test.each([
   ['molto in ritardo', '2031-01-28', '2031-02-24'],
 ])('arrivato %s, aspetta la busta seguente', (_caso, today, data) => {
   expect(salaryAfter({ data: '2030-12-24', monthKey: '2030-12' }, today, 24)).toEqual({ data, monthKey: '2031-01' });
+});
+
+test('toglie subito le spese fisse dei mesi prossimi che cadono prima dello stipendio', () => {
+  const recurring = [
+    { id: 'r', descrizione: 'Palestra', importo: 100, giornoTipico: 5, categoria: 'Altro', attiva: true },
+    { id: 's', descrizione: 'Telefono', importo: 70, giornoTipico: 24, categoria: 'Altro', attiva: true, meseInizio: '2031-01' },
+  ];
+  const december = month(2030, 12, 1000);
+  december.uscite = [{ id: 'dic', data: '2030-12-05', descrizione: 'Palestra', importo: 0, tipologia: 'SI', catManuale: null, isInvestimento: false, recurringId: 'r' }];
+  const state = make([december], { recurring });
+  // Quella del 24 si paga con lo stipendio nuovo
+  const expected = { ricorrentiMancanti: 100, disponibile: 900, daysLeft: 31 };
+  expect(budget(state, '2030-12-24', '2031-01-24', '2030-12')).toMatchObject({ ...expected, disponibile: -100, bustaNonArrivata: 1000 });
+  expect(budget(state, '2030-12-24', '2031-01-24', '2031-01')).toMatchObject(expected);
+
+  // La cifra non cambia aprendo gennaio, che le registra da solo, anche se il saldo non lo conta
+  const opened = { ...state, months: { ...state.months, '2031-01': generateMissingRecurringForMonth(createEmptyMonth(2031, 1), recurring).updatedMonth } };
+  expect(budget(opened, '2030-12-24', '2031-01-24', '2030-12').disponibile).toBe(-100);
+  // Con lo stipendio nello stesso mese non cambia nulla
+  expect(budget(state, '2030-12-10', '2030-12-24', '2031-01').ricorrentiMancanti).toBe(0);
 });

@@ -11,8 +11,6 @@ export interface FixedExpense {
   descrizione: string;
   importo: number;
   data: string;
-  /** Falso se "quanto puoi spendere al giorno" non la toglie ancora, perché è di un mese futuro. */
-  giaTolta: boolean;
 }
 
 /**
@@ -26,7 +24,6 @@ export function fixedExpensesUntil(
 ): FixedExpense[] {
   const currentKey = today.slice(0, 7);
   const restartDate = state.settings.ripartenza?.data ?? '';
-  const lastCountedKey = next.monthKey > currentKey ? next.monthKey : currentKey;
   const fixed: FixedExpense[] = [];
 
   // Un movimento può avere la data nel mese dopo quello in cui è registrato: conta la data
@@ -38,7 +35,6 @@ export function fixedExpensesUntil(
         descrizione: u.descrizione || 'Senza descrizione',
         importo: u.importo,
         data: u.data,
-        giaTolta: month.monthKey <= lastCountedKey,
       });
     }
   }
@@ -55,7 +51,6 @@ export function fixedExpensesUntil(
         descrizione: rec.descrizione,
         importo: rec.importo,
         data,
-        giaTolta: key === currentKey,
       });
     }
   }

@@ -46,13 +46,13 @@ test('conta le spese fisse fino al prossimo stipendio, registrate o no', () => {
       rec('Bollo', 60, 15, { frequenza: 'annuale', meseInizio: '2030-01' }),
     ],
   });
-  expect(fixedExpensesUntil(state, next, '2030-12-24').map((f) => [f.descrizione, f.data, f.importo, f.giaTolta])).toEqual([
-    ['Palestra', '2030-12-10', 20, true],
-    ['Tardi', '2030-12-24', 500, true],
-    ['Casa', '2030-12-28', 40, true],
-    ['Datata dopo', '2031-01-03', 7, true],
-    ['Palestra', '2031-01-10', 20, false],
-    ['Bollo', '2031-01-15', 60, false],
+  expect(fixedExpensesUntil(state, next, '2030-12-24').map((f) => [f.descrizione, f.data, f.importo])).toEqual([
+    ['Palestra', '2030-12-10', 20],
+    ['Tardi', '2030-12-24', 500],
+    ['Casa', '2030-12-28', 40],
+    ['Datata dopo', '2031-01-03', 7],
+    ['Palestra', '2031-01-10', 20],
+    ['Bollo', '2031-01-15', 60],
   ]);
 });
 
