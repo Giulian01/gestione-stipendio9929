@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { INITIAL_FINANCE_STATE } from '../data/initialSeed';
 import { useGoogleDriveSync, type GoogleDriveSyncHandle } from '../hooks/useGoogleDriveSync';
+import { useReminderNotifications } from '../hooks/useReminderNotifications';
 import type {
   AppSettings,
   CategoryDef,
@@ -733,6 +734,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [replaceState]
   );
 
+  useReminderNotifications(state);
   const driveSync = useGoogleDriveSync(state, INITIAL_FINANCE_STATE, setState);
 
   const value = useMemo<FinanceContextValue>(

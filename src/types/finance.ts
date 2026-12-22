@@ -17,6 +17,8 @@ export interface AppSettings {
   risparmioPercent?: number;
   /** Saldo reale da cui ripartono i conti; assente se il saldo deriva da tutto lo storico. */
   ripartenza?: BalanceRestart;
+  /** Quanti giorni prima ricordare le scadenze; assente = 3. */
+  promemoriaGiorni?: number;
 }
 
 export interface BalanceRestart {

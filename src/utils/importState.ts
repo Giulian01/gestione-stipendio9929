@@ -124,6 +124,7 @@ export function mergeExcelImport(current: FinanceState, imported: FinanceState):
       stipendioAtteso: current.settings.stipendioAtteso,
       risparmioPercent: current.settings.risparmioPercent,
       ripartenza: current.settings.ripartenza,
+      promemoriaGiorni: current.settings.promemoriaGiorni,
       saldoInizialePrimoMese: keepsFirstMonth
         ? current.settings.saldoInizialePrimoMese
         : imported.settings.saldoInizialePrimoMese,

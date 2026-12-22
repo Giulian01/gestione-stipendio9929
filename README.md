@@ -21,5 +21,8 @@ React + Vite + TypeScript, Tailwind CSS v4, Recharts, Lucide, SheetJS (`xlsx`), 
 
 Requisiti: Node.js >= 20.19.
 
+## Promemoria
+Le spese fisse in scadenza e lo stipendio in ritardo compaiono nella Home e, se attivate in Impostazioni > Avvisi, come notifiche. Non c'è un server: l'app prepara il piano degli avvisi (`src/utils/reminders.ts`) e il service worker (`public/promemoria-sw.js`) lo controlla all'apertura e, ad app installata, con Periodic Background Sync. Chrome controlla al massimo ogni 12 ore, in un momento deciso da lui; su desktop solo a browser in esecuzione.
+
 ## App per l'orologio
 Il codice Wear OS è in [`watch/`](watch/README.md) e non fa parte della build su Vercel.
