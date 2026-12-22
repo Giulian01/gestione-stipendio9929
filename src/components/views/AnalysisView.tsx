@@ -9,10 +9,12 @@ import {
 import { formatCurrency, formatPercent, MONTH_SHORT_IT } from '../../utils/formatters';
 import { normalizeKey } from '../../utils/normalizer';
 import { MonthComparisonCard } from '../MonthComparisonCard';
+import { CategoryTrends } from '../CategoryTrends';
+import { SpendHabits } from '../SpendHabits';
+import { SpendTypesChart } from '../SpendTypesChart';
 import { YearReviewCard } from '../YearReviewCard';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { Hint } from '../ui/Hint';
-import { Meter } from '../ui/Meter';
 
 interface AnalysisViewProps {
   /** Apre la scheda sul riepilogo di questo anno. */
@@ -117,13 +119,9 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
     };
   }, [yearMonths, state.categories]);
 
-  // 3. Typology Comparison + Investment Projections
-  const typologySummary = useMemo(() => {
-    const ord = yearMonths.reduce((a, m) => a + m.usciteOrdinarie, 0);
-    const imp = yearMonths.reduce((a, m) => a + m.usciteImprevisti, 0);
-    const ric = yearMonths.reduce((a, m) => a + m.usciteRicorrenti, 0);
+  // 3. Investment Projections
+  const investments = useMemo(() => {
     const inv = yearMonths.reduce((a, m) => a + m.investimentiMese, 0);
-    const total = ord + imp + ric;
 
     const latestMonth = timeline.orderedMonths[timeline.orderedMonths.length - 1];
     const currentPrincipal = latestMonth ? latestMonth.investimentiCumulati : 0;
@@ -144,11 +142,6 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
     }));
 
     return {
-      ord,
-      imp,
-      ric,
-      inv,
-      total,
       currentPrincipal,
       avgMonthlyPac,
       annualCompoundNow,
@@ -186,34 +179,12 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
       <YearReviewCard year={selectedYear} onSelectYear={setSelectedYear} />
 
       <section className="sec grid grid-cols-1 gap-x-16 gap-y-10 lg:grid-cols-2">
-        <div>
-          <h2 className="ttl">Che spese sono</h2>
-          <ul className="mt-4 space-y-5">
-            {(
-              [
-                ['Ordinarie', typologySummary.ord, '#34d399'],
-                ['Spese fisse', typologySummary.ric, '#fbbf24'],
-                ['Imprevisti', typologySummary.imp, '#fb7185'],
-              ] as const
-            ).map(([label, value, color]) => {
-              const percent = typologySummary.total > 0 ? (value / typologySummary.total) * 100 : 0;
-              return (
-                <li key={label}>
-                  <div className="mb-1.5 flex justify-between gap-4 tabular-nums">
-                    <span>{label}</span>
-                    <span>{formatCurrency(value)}</span>
-                  </div>
-                  <Meter label={`${label}, ${formatPercent(percent)} delle uscite`} percent={percent} color={color} />
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+        <SpendTypesChart months={yearMonths} year={selectedYear} />
 
         <div>
           <h2 className="ttl flex justify-between gap-4 tabular-nums">
             <span>Investiti</span>
-            <span>{formatCurrency(typologySummary.currentPrincipal)}</span>
+            <span>{formatCurrency(investments.currentPrincipal)}</span>
           </h2>
           <Hint id="investiti" className="mt-1">
             Stime al tasso annuo scelto nelle opzioni ({state.settings.tassoAnnuoPercent}%), se
@@ -221,9 +192,9 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
           </Hint>
           <dl className="mt-3 space-y-2 tabular-nums">
             {[
-              ['Media investita al mese', formatCurrency(typologySummary.avgMonthlyPac)],
-              ['Resa stimata in un anno', `+${formatCurrency(typologySummary.annualCompoundNow)}`],
-              ...typologySummary.projections.map((p) => [
+              ['Media investita al mese', formatCurrency(investments.avgMonthlyPac)],
+              ['Resa stimata in un anno', `+${formatCurrency(investments.annualCompoundNow)}`],
+              ...investments.projections.map((p) => [
                 `Tra ${p.years} ${p.years === 1 ? 'anno' : 'anni'}`,
                 formatCurrency(p.projected),
               ]),
@@ -237,9 +208,14 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
         </div>
       </section>
 
+      <SpendHabits months={yearMonths} year={selectedYear} />
+
       {/* Matrix: Categorie x Mesi */}
       <section className="sec">
-        <h2 className="ttl mb-3">Categorie mese per mese</h2>
+        <h2 className="ttl">Come cambia ogni categoria</h2>
+        <CategoryTrends key={selectedYear} months={yearMonths} />
+
+        <h3 className="mt-8 mb-3 text-lg font-medium">Tutte le cifre, mese per mese</h3>
 
         <div
           tabIndex={0}

@@ -86,7 +86,7 @@ function sumTotals(months: ComputedMonth[]): MonthTotals {
 /** Quanto è rimasto prima di investire: chi investe non sta spendendo troppo. */
 const kept = (month: ComputedMonth) => month.entrateTotali - month.usciteNette + month.investimentiMese;
 
-function isOpen(state: FinanceState, month: ComputedMonth, currentMonthKey: string): boolean {
+export function isOpen(state: FinanceState, month: ComputedMonth, currentMonthKey: string): boolean {
   const waitingSalary =
     state.settings.stipendioAtteso?.monthKey === month.monthKey && month.bustaPaga === 0;
   return month.monthKey >= currentMonthKey || waitingSalary;
