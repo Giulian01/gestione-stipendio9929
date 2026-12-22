@@ -12,6 +12,7 @@ import {
 } from '../utils/dailyBudget';
 import { getCurrentMonthKey, toLocalIsoDate } from '../utils/financeEngine';
 import { formatCurrency, formatDateFull, formatMonthLabel } from '../utils/formatters';
+import { SalarySplitForm } from './SalarySplitForm';
 import { ModalDialog } from './ui/ModalDialog';
 
 const FIELD_CLASS =
@@ -136,6 +137,8 @@ const BudgetSummary: React.FC<{ expected: ExpectedSalary; onEdit: () => void }> 
 }) => {
   const { state, timeline, updateSettings, updateMonthIncome } = useFinance();
   const [arrivedOpen, setArrivedOpen] = useState(false);
+  /** Importo appena confermato, per proporre come dividerlo. */
+  const [toSplit, setToSplit] = useState<number | null>(null);
   const [amount, setAmount] = useState('');
   const today = toLocalIsoDate(new Date());
   const budget = computeDailyBudget(state, timeline, expected, today);
@@ -159,6 +162,7 @@ const BudgetSummary: React.FC<{ expected: ExpectedSalary; onEdit: () => void }> 
       stipendioAtteso: salaryAfter(expected, today, state.settings.giornoStipendio ?? DEFAULT_PAYDAY),
     });
     setArrivedOpen(false);
+    setToSplit(bustaPaga);
   };
 
   return (
@@ -231,6 +235,17 @@ const BudgetSummary: React.FC<{ expected: ExpectedSalary; onEdit: () => void }> 
             </button>
           </div>
         </form>
+      </ModalDialog>
+
+      <ModalDialog
+        open={toSplit !== null}
+        onClose={() => setToSplit(null)}
+        title="Come lo dividi?"
+        subtitle={`Stipendio salvato: ${formatCurrency(toSplit ?? 0)}. Questa è solo una proposta.`}
+      >
+        {toSplit !== null && (
+          <SalarySplitForm busta={toSplit} next={expected} onClose={() => setToSplit(null)} />
+        )}
       </ModalDialog>
     </>
   );

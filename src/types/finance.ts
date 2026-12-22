@@ -13,6 +13,8 @@ export interface AppSettings {
   giornoStipendio?: number;
   /** Stipendio non ancora arrivato; assente finché l'utente non lo imposta. */
   stipendioAtteso?: ExpectedSalary;
+  /** Parte dello stipendio da mettere da parte, proposta a ogni arrivo; assente finché non è confermata. */
+  risparmioPercent?: number;
   /** Saldo reale da cui ripartono i conti; assente se il saldo deriva da tutto lo storico. */
   ripartenza?: BalanceRestart;
 }
