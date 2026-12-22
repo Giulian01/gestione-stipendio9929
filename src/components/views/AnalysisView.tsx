@@ -19,6 +19,7 @@ import {
 } from '../../utils/financeEngine';
 import { formatCurrency, formatPercent, MONTH_SHORT_IT } from '../../utils/formatters';
 import { normalizeKey } from '../../utils/normalizer';
+import { MonthComparisonCard } from '../MonthComparisonCard';
 import { CategoryIcon } from '../ui/CategoryBadge';
 
 export const AnalysisView: React.FC = () => {
@@ -124,7 +125,7 @@ export const AnalysisView: React.FC = () => {
       name: MONTH_SHORT_IT[m.month - 1],
       Ordinarie: Number(m.usciteOrdinarie.toFixed(2)),
       Imprevisti: Number(m.usciteImprevisti.toFixed(2)),
-      Ricorrenti: Number(m.usciteRicorrenti.toFixed(2)),
+      'Spese fisse': Number(m.usciteRicorrenti.toFixed(2)),
     }));
 
     const latestMonth = timeline.orderedMonths[timeline.orderedMonths.length - 1];
@@ -161,6 +162,8 @@ export const AnalysisView: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <MonthComparisonCard />
+
       {/* Header */}
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div>
@@ -187,20 +190,20 @@ export const AnalysisView: React.FC = () => {
       {/* Typology Comparison & Investment Simulator */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-base font-semibold">Confronto Tipologie: Ordinarie / Imprevisti (X) / Ricorrenti (SI)</h2>
+          <h2 className="text-base font-semibold">Confronto Tipologie: Ordinarie / Imprevisti / Spese fisse</h2>
           <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
             <div className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800/70">
               <p className="text-slate-500 dark:text-slate-400">Ordinarie</p>
               <p className="mt-0.5 text-sm font-bold tabular-nums">{formatCurrency(typologySummary.ord)}</p>
             </div>
             <div className="rounded-xl bg-amber-500/10 p-2.5">
-              <p className="text-amber-700 dark:text-amber-300">Imprevisti (X)</p>
+              <p className="text-amber-700 dark:text-amber-300">Imprevisti</p>
               <p className="mt-0.5 text-sm font-bold tabular-nums text-amber-700 dark:text-amber-300">
                 {formatCurrency(typologySummary.imp)}
               </p>
             </div>
             <div className="rounded-xl bg-violet-500/10 p-2.5">
-              <p className="text-violet-700 dark:text-violet-300">Ricorrenti (SI)</p>
+              <p className="text-violet-700 dark:text-violet-300">Spese fisse</p>
               <p className="mt-0.5 text-sm font-bold tabular-nums text-violet-700 dark:text-violet-300">
                 {formatCurrency(typologySummary.ric)}
               </p>
@@ -226,7 +229,7 @@ export const AnalysisView: React.FC = () => {
                 <Legend wrapperStyle={{ fontSize: '12px' }} />
                 <Bar dataKey="Ordinarie" stackId="a" fill="#10b981" />
                 <Bar dataKey="Imprevisti" stackId="a" fill="#f59e0b" />
-                <Bar dataKey="Ricorrenti" stackId="a" fill="#8b5cf6" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="Spese fisse" stackId="a" fill="#8b5cf6" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
