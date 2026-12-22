@@ -114,6 +114,21 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [state]);
 
+  // Allinea le altre schede aperte, che altrimenti salverebbero sopra una copia vecchia
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY || !event.newValue) return;
+      try {
+        const parsed = JSON.parse(event.newValue) as FinanceState;
+        if (parsed?.months && parsed.categories) setState(parsed);
+      } catch {
+        // ignore malformed values
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const timeline = useMemo(() => computeTimeline(state), [state]);
 
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
@@ -584,7 +599,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setState(INITIAL_FINANCE_STATE);
   }, []);
 
-  const driveSync = useGoogleDriveSync(state, applyImportedState);
+  const driveSync = useGoogleDriveSync(state, INITIAL_FINANCE_STATE, applyImportedState);
 
   const value = useMemo<FinanceContextValue>(
     () => ({
