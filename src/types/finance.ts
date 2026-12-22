@@ -13,6 +13,21 @@ export interface AppSettings {
   giornoStipendio?: number;
   /** Stipendio non ancora arrivato; assente finché l'utente non lo imposta. */
   stipendioAtteso?: ExpectedSalary;
+  /** Saldo reale da cui ripartono i conti; assente se il saldo deriva da tutto lo storico. */
+  ripartenza?: BalanceRestart;
+}
+
+export interface BalanceRestart {
+  /** Giorno a cui si riferisce il saldo, YYYY-MM-DD. */
+  data: string;
+  saldo: number;
+  /** Movimenti di quel giorno, o senza data in quel mese, già registrati e quindi già nel saldo. */
+  movimentiCompresi: string[];
+  /** Busta paga e paghetta di quel mese già nel saldo. */
+  bustaCompresa: number;
+  paghettaCompresa: number;
+  /** Mese della busta paga non ancora arrivata: si aggiunge al saldo quando viene registrata. */
+  bustaInArrivo?: string;
 }
 
 export interface ExpectedSalary {
@@ -102,6 +117,10 @@ export interface ComputedMonth {
   entrateAltre: number;
   entrateTotali: number;
   saldoIniziale: number;
+  /** Differenza portata dalla ripartenza da un saldo scelto: non è un'entrata né un'uscita. */
+  rettifica: number;
+  /** Parte della busta paga che entra nel saldo: tutta, salvo dopo una ripartenza. */
+  bustaNelSaldo: number;
   disponibilita: number;
   usciteNette: number;
   usciteOrdinarie: number;
