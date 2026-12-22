@@ -28,6 +28,8 @@ export interface CategoryDef {
   descrizione: string;
   colore: string;
   icona: string;
+  /** Limite di spesa mensile; assente o 0 = nessun limite. */
+  budgetMensile?: number;
 }
 
 export interface KeywordRule {
@@ -65,6 +67,8 @@ export interface MonthData {
   ricorrentiGenerati?: boolean;
 }
 
+export type FrequenzaRicorrente = 'mensile' | 'trimestrale' | 'annuale';
+
 export interface RecurringItem {
   id: string;
   descrizione: string;
@@ -72,6 +76,12 @@ export interface RecurringItem {
   giornoTipico: number;
   categoria: string;
   attiva: boolean;
+  /** Assente = mensile. */
+  frequenza?: FrequenzaRicorrente;
+  /** Primo mese in cui va pagata (YYYY-MM): da qui si contano trimestri e anni. */
+  meseInizio?: string;
+  /** Ultimo mese in cui può essere pagata (YYYY-MM). */
+  meseFine?: string;
 }
 
 export interface DebtItem {

@@ -9,7 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
-import type { DebtItem, RecurringItem, StatoDebito, TipologiaSpesa } from '../../types/finance';
+import type { DebtItem, FrequenzaRicorrente, RecurringItem, StatoDebito, TipologiaSpesa } from '../../types/finance';
 import {
   createEmptyMonth,
   getCurrentMonthKey,
@@ -18,9 +18,18 @@ import {
   toLocalIsoDate,
 } from '../../utils/financeEngine';
 import { formatAmountInput, parseAmount } from '../../utils/amount';
-import { formatCurrency, formatDateFull, MONTH_NAMES_IT } from '../../utils/formatters';
+import { formatCurrency, formatDateFull, formatMonthLabel, MONTH_NAMES_IT } from '../../utils/formatters';
+import { addMonths, FREQUENZE, monthlyEquivalent } from '../../utils/recurrence';
+import { DeadlinesPanel } from '../DeadlinesPanel';
 import { CategoryBadge } from '../ui/CategoryBadge';
 import { ModalDialog } from '../ui/ModalDialog';
+
+/** Mesi da `from` a `to` rispetto a quello corrente, più quello già scelto. */
+function monthChoices(from: number, to: number, selected: string): string[] {
+  const keys = new Set(selected ? [selected] : []);
+  for (let i = from; i <= to; i++) keys.add(addMonths(getCurrentMonthKey(), i));
+  return [...keys].sort();
+}
 
 export const RecurringDebtsView: React.FC = () => {
   const {
@@ -48,6 +57,9 @@ export const RecurringDebtsView: React.FC = () => {
   const [recDay, setRecDay] = useState('1');
   const [recCat, setRecCat] = useState('Abbonamenti & Utenze');
   const [recActive, setRecActive] = useState(true);
+  const [recFreq, setRecFreq] = useState<FrequenzaRicorrente>('mensile');
+  const [recStart, setRecStart] = useState('');
+  const [recEnd, setRecEnd] = useState('');
 
   // Debt Filter & Modal
   const [debtFilter, setDebtFilter] = useState<'ALL' | StatoDebito>('ALL');
@@ -67,7 +79,7 @@ export const RecurringDebtsView: React.FC = () => {
   const [settleTipologia, setSettleTipologia] = useState<TipologiaSpesa>('ORDINARIA');
 
   const activeRecurring = state.recurring.filter((r) => r.attiva);
-  const monthlyRecurringTotal = activeRecurring.reduce((a, r) => a + r.importo, 0);
+  const monthlyRecurringTotal = activeRecurring.reduce((a, r) => a + monthlyEquivalent(r), 0);
   const annualRecurringTotal = monthlyRecurringTotal * 12;
 
   const monthOptions = useMemo(() => getSelectableMonths(state), [state]);
@@ -98,6 +110,9 @@ export const RecurringDebtsView: React.FC = () => {
       setRecDay(item.giornoTipico.toString());
       setRecCat(item.categoria);
       setRecActive(item.attiva);
+      setRecFreq(item.frequenza ?? 'mensile');
+      setRecStart(item.meseInizio ?? '');
+      setRecEnd(item.meseFine ?? '');
     } else {
       setEditingRec(null);
       setRecDesc('');
@@ -105,6 +120,9 @@ export const RecurringDebtsView: React.FC = () => {
       setRecDay('1');
       setRecCat('Abbonamenti & Utenze');
       setRecActive(true);
+      setRecFreq('mensile');
+      setRecStart('');
+      setRecEnd('');
     }
     setRecModalOpen(true);
   };
@@ -119,6 +137,9 @@ export const RecurringDebtsView: React.FC = () => {
       giornoTipico: Math.max(1, Math.min(31, Number(recDay) || 1)),
       categoria: recCat,
       attiva: recActive,
+      frequenza: recFreq,
+      meseInizio: recStart || undefined,
+      meseFine: recEnd || undefined,
     };
     if (editingRec) {
       updateRecurring(editingRec.id, payload);
@@ -202,7 +223,7 @@ export const RecurringDebtsView: React.FC = () => {
               <h1 className="text-xl font-bold tracking-tight">Spese Ricorrenti (Tag SI)</h1>
             </div>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Anagrafica abbonamenti e quote fisse mensili. Generazione automatica senza duplicati.
+              Abbonamenti e quote fisse, mensili, trimestrali o annuali. Generazione automatica senza duplicati.
             </p>
           </div>
 
@@ -219,7 +240,7 @@ export const RecurringDebtsView: React.FC = () => {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-xl bg-violet-500/10 p-3">
             <p className="text-[11px] font-medium text-violet-700 dark:text-violet-300">
-              Totale Mensile Attivo
+              Media Mensile Attiva
             </p>
             <p className="mt-1 text-xl font-bold tabular-nums text-violet-700 dark:text-violet-300">
               {formatCurrency(monthlyRecurringTotal)}
@@ -227,7 +248,7 @@ export const RecurringDebtsView: React.FC = () => {
           </div>
           <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-800/70">
             <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Proiezione Annua (×12)
+              Totale Annuo
             </p>
             <p className="mt-1 text-xl font-bold tabular-nums">
               {formatCurrency(annualRecurringTotal)}
@@ -271,6 +292,8 @@ export const RecurringDebtsView: React.FC = () => {
           </p>
         )}
 
+        <DeadlinesPanel />
+
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
           {state.recurring.map((rec) => (
             <div
@@ -291,7 +314,10 @@ export const RecurringDebtsView: React.FC = () => {
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                  <span>Giorno {rec.giornoTipico}</span>
+                  <span>
+                    Giorno {rec.giornoTipico} · {FREQUENZE[rec.frequenza ?? 'mensile'].label}
+                    {rec.meseFine && `, fino a ${formatMonthLabel(rec.meseFine)}`}
+                  </span>
                   <CategoryBadge categoryName={rec.categoria} categories={state.categories} compact />
                 </div>
               </div>
@@ -556,6 +582,56 @@ export const RecurringDebtsView: React.FC = () => {
               ))}
             </select>
           </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <label className="text-xs font-medium">
+              Si ripete
+              <select
+                value={recFreq}
+                onChange={(e) => {
+                  const freq = e.target.value as FrequenzaRicorrente;
+                  setRecFreq(freq);
+                  if (freq !== 'mensile' && !recStart) setRecStart(getCurrentMonthKey());
+                }}
+                className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+              >
+                {Object.entries(FREQUENZE).map(([value, { label }]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs font-medium">
+              {recFreq === 'mensile' ? 'Dal mese' : 'Un mese in cui si paga'}
+              <select
+                value={recStart}
+                onChange={(e) => setRecStart(e.target.value)}
+                className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+              >
+                {recFreq === 'mensile' && <option value="">Sempre</option>}
+                {monthChoices(-12, 12, recStart).map((key) => (
+                  <option key={key} value={key}>
+                    {formatMonthLabel(key)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs font-medium">
+              Fino a
+              <select
+                value={recEnd}
+                onChange={(e) => setRecEnd(e.target.value)}
+                className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+              >
+                <option value="">Senza fine</option>
+                {monthChoices(0, 60, recEnd).map((key) => (
+                  <option key={key} value={key}>
+                    {formatMonthLabel(key)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium">
             <input
               type="checkbox"
@@ -563,7 +639,7 @@ export const RecurringDebtsView: React.FC = () => {
               onChange={(e) => setRecActive(e.target.checked)}
               className="rounded"
             />
-            Attiva (includi nella generazione mensile automatica)
+            Attiva (includi nella generazione automatica)
           </label>
           <div className="flex justify-end gap-2 pt-2">
             <button

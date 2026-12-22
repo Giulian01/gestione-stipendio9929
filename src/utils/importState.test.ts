@@ -74,3 +74,15 @@ test('un backup completo viene letto, uno incompleto rifiutato', () => {
   expect(() => parseJsonBackup('{')).toThrow(/leggibile/);
   expect(() => parseJsonBackup('{"months":{"2026-01":{}}}')).toThrow(/incompleto/);
 });
+
+test('importare l’Excel conserva budget e frequenza impostati nell’app', () => {
+  const casa = { id: 'c', nome: 'Casa', descrizione: '', colore: '#000', icona: 'Tag' };
+  const current = make([], {
+    categories: [{ ...casa, budgetMensile: 80 }],
+    recurring: [{ ...rec('rec-bollo-3', 'Bollo'), frequenza: 'annuale', meseInizio: '2026-03' }],
+  });
+  const merged = mergeExcelImport(current, make([], { categories: [casa], recurring: [rec('rec-bollo-0', 'Bollo')] }));
+  expect(merged.categories[0].budgetMensile).toBe(80);
+  expect(merged.recurring).toHaveLength(1);
+  expect(merged.recurring[0]).toMatchObject({ id: 'rec-bollo-0', frequenza: 'annuale', meseInizio: '2026-03' });
+});
