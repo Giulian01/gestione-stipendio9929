@@ -9,6 +9,8 @@ export interface AppSettings {
   saldoInizialePrimoMese: number;
   mostraLiquiditaNetta: boolean;
   autoGeneraRicorrenti: boolean;
+  /** Giorno del mese in cui arriva lo stipendio; assente finché l'utente non lo sceglie. */
+  giornoStipendio?: number;
 }
 
 export interface CategoryDef {

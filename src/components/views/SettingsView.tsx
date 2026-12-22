@@ -25,6 +25,7 @@ import { parseExcelWorkbook } from '../../utils/excelParser';
 import { exportMovementsToCsv, matchCategory, toLocalIsoDate } from '../../utils/financeEngine';
 import { formatMonthLabel } from '../../utils/formatters';
 import { countMovements, mergeExcelImport, parseJsonBackup } from '../../utils/importState';
+import { readSafetyCopies } from '../../utils/safetyCopies';
 import { AmountInput } from '../ui/AmountInput';
 import { CategoryBadge } from '../ui/CategoryBadge';
 import { ModalDialog } from '../ui/ModalDialog';
@@ -95,6 +96,17 @@ export const SettingsView: React.FC = () => {
     };
   } | null>(null);
   const [jsonPreview, setJsonPreview] = useState<FinanceState | null>(null);
+  // Riletto a ogni cambio dei dati, perché ogni sostituzione aggiunge una copia
+  const safetyCopies = useMemo(() => readSafetyCopies(), [state]);
+  const reportReplace = (done: boolean, okText: string) =>
+    setStatusBanner(
+      done
+        ? { type: 'ok', text: `${okText} I dati precedenti sono nelle copie automatiche.` }
+        : {
+            type: 'err',
+            text: 'Spazio insufficiente per la copia di sicurezza: i dati non sono stati modificati.',
+          }
+    );
   const [resetModalOpen, setResetModalOpen] = useState(false);
 
   const testMatch = useMemo(
@@ -568,6 +580,39 @@ export const SettingsView: React.FC = () => {
           </div>
 
           <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
+            <h3 className="text-xs font-semibold">Copie automatiche</h3>
+            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+              Salvate su questo dispositivo prima di ogni importazione o ripristino (ultime 5).
+            </p>
+            {safetyCopies.length === 0 ? (
+              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Ancora nessuna copia.</p>
+            ) : (
+              <ul className="mt-2 space-y-1.5">
+                {safetyCopies.map((copy) => (
+                  <li
+                    key={copy.createdAt}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-3 py-2 text-xs dark:border-slate-800"
+                  >
+                    <span>
+                      <strong>{formatSyncTime(copy.createdAt)}</strong> · {copy.reason}
+                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                        {countMovements(copy.state)} movimenti
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setJsonPreview(copy.state)}
+                      className="shrink-0 font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                    >
+                      Ripristina
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
             <button
               type="button"
               onClick={() => setResetModalOpen(true)}
@@ -809,12 +854,12 @@ export const SettingsView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  replaceState(mergeExcelImport(state, excelPreview.state));
+                  const done = replaceState(
+                    mergeExcelImport(state, excelPreview.state),
+                    'Prima di importare un Excel'
+                  );
                   setExcelPreview(null);
-                  setStatusBanner({
-                    type: 'ok',
-                    text: 'Excel importato: aggiornati solo i mesi presenti nel file.',
-                  });
+                  reportReplace(done, 'Excel importato: aggiornati solo i mesi presenti nel file.');
                 }}
                 className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500"
               >
@@ -830,7 +875,7 @@ export const SettingsView: React.FC = () => {
         open={Boolean(jsonPreview)}
         onClose={() => setJsonPreview(null)}
         title="Ripristinare questo backup?"
-        subtitle="Tutti i dati attuali verranno sostituiti da quelli del file."
+        subtitle="Tutti i dati attuali verranno sostituiti. Prima ne viene salvata una copia automatica."
       >
         {jsonPreview && (
           <div className="space-y-4">
@@ -865,9 +910,9 @@ export const SettingsView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  replaceState(jsonPreview);
+                  const done = replaceState(jsonPreview, 'Prima di ripristinare un backup');
                   setJsonPreview(null);
-                  setStatusBanner({ type: 'ok', text: 'Backup JSON ripristinato correttamente.' });
+                  reportReplace(done, 'Backup ripristinato.');
                 }}
                 className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500"
               >
@@ -883,7 +928,7 @@ export const SettingsView: React.FC = () => {
         open={resetModalOpen}
         onClose={() => setResetModalOpen(false)}
         title="Ripristinare i dati originali 2026?"
-        subtitle="Tutte le modifiche locali non esportate verranno sostituite dai dati iniziali dell'Excel 2026."
+        subtitle="Tutti i dati attuali verranno sostituiti da quelli iniziali dell'Excel 2026. Prima ne viene salvata una copia automatica."
       >
         <div className="flex justify-end gap-2 pt-2">
           <button
@@ -897,9 +942,9 @@ export const SettingsView: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              resetToInitialSeed();
+              const done = resetToInitialSeed();
               setResetModalOpen(false);
-              setStatusBanner({ type: 'ok', text: 'Dati iniziali 2026 ripristinati.' });
+              reportReplace(done, 'Dati iniziali 2026 ripristinati.');
             }}
             className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500"
           >
