@@ -2,10 +2,13 @@ import React, { useEffect, useState } from 'react';
 import {
   BarChart3,
   CalendarDays,
+  Cloud,
+  CloudOff,
   Download,
   LayoutDashboard,
   Moon,
   Plus,
+  RefreshCw,
   Repeat,
   Settings,
   Sparkles,
@@ -56,6 +59,7 @@ export const Layout: React.FC<LayoutProps> = ({
     pendingKeywordSuggestion,
     acceptKeywordSuggestion,
     dismissKeywordSuggestion,
+    driveSync,
   } = useFinance();
   const { resolvedScheme, toggleTheme } = useColorScheme();
   const [kwInput, setKwInput] = useState('');
@@ -177,6 +181,52 @@ export const Layout: React.FC<LayoutProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (driveSync.connected && driveSync.status !== 'conflict') {
+                    void driveSync.pushNow();
+                  } else {
+                    onSelectTab('settings');
+                  }
+                }}
+                title={
+                  driveSync.status === 'synced'
+                    ? 'Sincronizzato con Google Drive (clicca per aggiornare)'
+                    : driveSync.status === 'syncing' || driveSync.status === 'connecting'
+                    ? 'Sincronizzazione Google Drive in corso...'
+                    : driveSync.status === 'conflict'
+                    ? 'Conflitto di sincronizzazione: apri Impostazioni'
+                    : 'Configura sincronizzazione Google Drive'
+                }
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+                  driveSync.status === 'synced'
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
+                    : driveSync.status === 'syncing' || driveSync.status === 'connecting'
+                    ? 'border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
+                    : driveSync.status === 'conflict' || driveSync.status === 'error'
+                    ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                }`}
+              >
+                {driveSync.status === 'syncing' || driveSync.status === 'connecting' ? (
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : driveSync.connected ? (
+                  <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span className="hidden sm:inline">
+                  {driveSync.status === 'synced'
+                    ? 'Drive Sync'
+                    : driveSync.status === 'syncing' || driveSync.status === 'connecting'
+                    ? 'Sync...'
+                    : driveSync.status === 'conflict'
+                    ? 'Conflitto'
+                    : 'Cloud Off'}
+                </span>
+              </button>
+
               {installPrompt && (
                 <button
                   type="button"

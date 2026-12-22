@@ -1,10 +1,17 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  Check,
+  Cloud,
+  CloudDownload,
+  CloudOff,
+  CloudUpload,
+  Copy,
   Download,
   FileSpreadsheet,
   Monitor,
   Moon,
   Plus,
+  RefreshCw,
   RotateCcw,
   Sparkles,
   Sun,
@@ -30,7 +37,26 @@ export const SettingsView: React.FC = () => {
     applyImportedState,
     importJsonBackup,
     resetToInitialSeed,
+    driveSync,
   } = useFinance();
+
+  const [copiedOrigin, setCopiedOrigin] = useState(false);
+  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+
+  const formatSyncTime = (iso: string | null) => {
+    if (!iso) return 'Mai sincronizzato';
+    try {
+      return new Intl.DateTimeFormat('it-IT', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date(iso));
+    } catch {
+      return iso;
+    }
+  };
 
   const { preference, setPreference, systemScheme } = useColorScheme();
 
@@ -152,6 +178,202 @@ export const SettingsView: React.FC = () => {
             {statusBanner.text}
           </p>
         )}
+      </section>
+
+      {/* Google Drive Cloud Sync */}
+      <section className="space-y-4 rounded-2xl border border-indigo-500/30 bg-white p-4 shadow-xs sm:p-5 dark:bg-slate-900">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              {driveSync.connected ? (
+                <Cloud className="h-5 w-5 text-emerald-500" aria-hidden="true" />
+              ) : (
+                <CloudOff className="h-5 w-5 text-slate-400" aria-hidden="true" />
+              )}
+              <h2 className="text-base font-semibold">Sincronizzazione Cloud · Google Drive</h2>
+            </div>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Salva automaticamente un file privato (<code>gestione-stipendio-sync.json</code>) nella
+              cartella nascosta dell&apos;app sul tuo Google Drive per sincronizzare PC, smartphone e smartwatch.
+            </p>
+          </div>
+
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+              driveSync.status === 'synced'
+                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                : driveSync.status === 'syncing' || driveSync.status === 'connecting'
+                ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                : driveSync.status === 'conflict' || driveSync.status === 'error'
+                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+            }`}
+          >
+            {(driveSync.status === 'syncing' || driveSync.status === 'connecting') && (
+              <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            )}
+            {driveSync.status === 'synced'
+              ? 'Sincronizzato'
+              : driveSync.status === 'syncing'
+              ? 'Sincronizzazione...'
+              : driveSync.status === 'connecting'
+              ? 'Connessione...'
+              : driveSync.status === 'conflict'
+              ? 'Conflitto rilevato'
+              : driveSync.status === 'error'
+              ? 'Errore sync'
+              : 'Non connesso'}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+          <div className="md:col-span-8">
+            <label
+              htmlFor="gdrive-client-id"
+              className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400"
+            >
+              Google OAuth Client ID (Applicazione Web)
+            </label>
+            <input
+              id="gdrive-client-id"
+              type="text"
+              placeholder="es. 1234567890-abcdefg.apps.googleusercontent.com"
+              value={driveSync.clientId}
+              onChange={(e) => driveSync.setClientId(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono dark:border-slate-700 dark:bg-slate-950"
+            />
+          </div>
+
+          <div className="flex flex-col justify-end md:col-span-4">
+            <p className="mb-1 text-[11px] text-slate-500 dark:text-slate-400">
+              Origine da autorizzare in Google Cloud:
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                if (currentOrigin) {
+                  void navigator.clipboard?.writeText(currentOrigin);
+                  setCopiedOrigin(true);
+                  setTimeout(() => setCopiedOrigin(false), 2500);
+                }
+              }}
+              className="inline-flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-slate-800"
+            >
+              <span className="truncate">{currentOrigin || 'https://...'}</span>
+              {copiedOrigin ? (
+                <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" aria-hidden="true" />
+              ) : (
+                <Copy className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {!driveSync.connected ? (
+            <button
+              type="button"
+              disabled={!driveSync.clientId.trim() || driveSync.status === 'connecting'}
+              onClick={() => void driveSync.connect()}
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+            >
+              <Cloud className="h-4 w-4" aria-hidden="true" />
+              Connetti Google Drive
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={driveSync.status === 'syncing'}
+                onClick={() => void driveSync.pushNow()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+              >
+                <CloudUpload className="h-4 w-4" aria-hidden="true" />
+                Salva su Drive ora
+              </button>
+              <button
+                type="button"
+                disabled={driveSync.status === 'syncing'}
+                onClick={() => void driveSync.pullNow()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
+              >
+                <CloudDownload className="h-4 w-4" aria-hidden="true" />
+                Scarica da Drive
+              </button>
+              <button
+                type="button"
+                onClick={driveSync.disconnect}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-500/10 dark:text-rose-400"
+              >
+                Disconnetti
+              </button>
+            </>
+          )}
+
+          <label className="ml-auto inline-flex cursor-pointer items-center gap-2 text-xs font-medium">
+            <input
+              type="checkbox"
+              checked={driveSync.autoSync}
+              onChange={(e) => driveSync.setAutoSync(e.target.checked)}
+              className="rounded"
+            />
+            Auto-sync ad ogni modifica
+          </label>
+        </div>
+
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          Ultimo aggiornamento cloud: <strong>{formatSyncTime(driveSync.lastSyncedAt)}</strong>
+        </p>
+
+        {driveSync.errorMessage && (
+          <p role="alert" className="rounded-xl bg-rose-500/15 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-300">
+            {driveSync.errorMessage}
+          </p>
+        )}
+
+        {driveSync.conflict && (
+          <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+            <p className="font-semibold text-amber-800 dark:text-amber-200">
+              Trovati dati diversi su Google Drive ({formatSyncTime(driveSync.conflict.remoteUpdatedAt)}) e su questo dispositivo ({formatSyncTime(driveSync.conflict.localUpdatedAt)}). Quale versione vuoi mantenere?
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void driveSync.resolveConflict('use_remote')}
+                className="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-500"
+              >
+                Usa copia da Google Drive
+              </button>
+              <button
+                type="button"
+                onClick={() => void driveSync.resolveConflict('use_local')}
+                className="rounded-lg border border-amber-600/40 bg-white px-3 py-1.5 font-semibold text-amber-800 hover:bg-amber-50 dark:bg-slate-900 dark:text-amber-200"
+              >
+                Mantieni dati locali e carica su Drive
+              </button>
+            </div>
+          </div>
+        )}
+
+        <details className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+          <summary className="cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
+            Guida rapida: come ottenere il Google Client ID gratuito (3 minuti)
+          </summary>
+          <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-slate-600 dark:text-slate-300">
+            <li>
+              Apri <strong>console.cloud.google.com</strong> e crea un nuovo progetto (es. <em>Gestione Stipendio</em>).
+            </li>
+            <li>
+              Vai su <strong>API e servizi → Libreria</strong>, cerca <strong>Google Drive API</strong> e clicca <strong>Abilita</strong>.
+            </li>
+            <li>
+              Vai su <strong>Google Auth Platform → Pubblico / Schermata consenso OAuth</strong>, scegli <em>Esterno</em> (in modalità Test) e aggiungi la tua email Gmail tra gli <strong>Utenti di test</strong>.
+            </li>
+            <li>
+              Vai su <strong>Client → Crea client</strong> → Tipo: <strong>Applicazione web</strong> → in <em>Origini JavaScript autorizzate</em> incolla <code>{currentOrigin || 'https://gestione-stipendio9929.vercel.app'}</code> → copia il <strong>Client ID</strong> e incollalo qui sopra (oppure in Vercel come variabile <code>VITE_GOOGLE_CLIENT_ID</code>).
+            </li>
+          </ol>
+        </details>
       </section>
 
       {/* Model Settings + Theme */}

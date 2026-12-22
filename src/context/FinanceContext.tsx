@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { INITIAL_FINANCE_STATE } from '../data/initialSeed';
+import { useGoogleDriveSync, type GoogleDriveSyncHandle } from '../hooks/useGoogleDriveSync';
 import type {
   AppSettings,
   CategoryDef,
@@ -95,6 +96,7 @@ interface FinanceContextValue {
   applyImportedState: (newState: FinanceState) => void;
   importJsonBackup: (jsonText: string) => void;
   resetToInitialSeed: () => void;
+  driveSync: GoogleDriveSyncHandle;
 }
 
 const FinanceContext = createContext<FinanceContextValue | null>(null);
@@ -582,6 +584,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setState(INITIAL_FINANCE_STATE);
   }, []);
 
+  const driveSync = useGoogleDriveSync(state, applyImportedState);
+
   const value = useMemo<FinanceContextValue>(
     () => ({
       state,
@@ -614,6 +618,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       applyImportedState,
       importJsonBackup,
       resetToInitialSeed,
+      driveSync,
     }),
     [
       state,
@@ -646,6 +651,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       applyImportedState,
       importJsonBackup,
       resetToInitialSeed,
+      driveSync,
     ]
   );
 
