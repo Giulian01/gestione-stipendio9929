@@ -14,6 +14,7 @@ import {
   generateMissingRecurringForMonth,
   getEffectiveCategory,
   getMissingRecurringForMonth,
+  openMonth,
 } from './financeEngine';
 
 // Tutti i dati di questo file sono inventati: non usare cifre reali né initialSeed.ts.
@@ -421,5 +422,29 @@ describe('debiti', () => {
     expect(before.saldoFinale).toBe(300);
     expect(after.saldoFinale).toBe(240);
     expect(after.liquiditaRealeNetta).toBe(before.liquiditaRealeNetta);
+  });
+});
+
+describe('openMonth', () => {
+  const state = financeState([month(2030, 5), month(2030, 6, { ricorrentiGenerati: true })], {
+    recurring: [recurring()],
+  });
+  const generated = (key: string, from = state) =>
+    openMonth(from, key, '2030-05').months[key].uscite.length;
+
+  it('aggiunge le ricorrenti solo al mese corrente e ai futuri, una volta sola', () => {
+    expect(generated('2030-04')).toBe(0);
+    expect(generated('2030-05')).toBe(1);
+    expect(generated('2030-06')).toBe(0);
+    expect(generated('2031-01')).toBe(1);
+  });
+
+  it('non cambia nulla in un mese passato già registrato', () => {
+    expect(openMonth(state, '2030-05', '2030-07')).toBe(state);
+  });
+
+  it('rispetta l’impostazione che spegne le ricorrenti automatiche', () => {
+    const off = { ...state, settings: { ...state.settings, autoGeneraRicorrenti: false } };
+    expect(generated('2031-01', off)).toBe(0);
   });
 });

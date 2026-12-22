@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FinanceState } from '../types/finance';
 import {
   downloadDriveSyncFile,
@@ -20,6 +20,7 @@ const CLIENT_ID_KEY = 'gestione_stipendio_gdrive_client_id';
 const AUTOSYNC_KEY = 'gestione_stipendio_gdrive_autosync';
 const LAST_SYNC_KEY = 'gestione_stipendio_gdrive_last_sync';
 const LOCAL_MODIFIED_KEY = 'gestione_stipendio_local_modified_at';
+const TOKEN_KEY = 'gestione_stipendio_gdrive_token';
 const SYNC_BASE_KEY = 'gestione_stipendio_gdrive_base';
 
 const AUTO_SYNC_DELAY_MS = 2500;
@@ -40,10 +41,16 @@ interface SyncBase {
   previous: SyncSnapshot | null;
 }
 
+interface DriveToken {
+  accessToken: string;
+  expiresAt: number;
+}
+
 /** connect/pull: un dispositivo senza dati propri adotta Drive. pull non carica nulla. */
 type SyncMode = 'connect' | 'push' | 'pull';
 
-export type DriveSyncStatus = 'disconnected' | 'connecting' | 'syncing' | 'synced' | 'conflict' | 'error';
+/** paused: Drive è collegato, ma Google richiede un tocco per rinnovare l'accesso. */
+export type DriveSyncStatus = 'disconnected' | 'paused' | 'connecting' | 'syncing' | 'synced' | 'conflict' | 'error';
 
 export interface DriveConflictInfo {
   remoteUpdatedAt: string;
@@ -61,6 +68,8 @@ export interface GoogleDriveSyncHandle {
   lastSyncedAt: string | null;
   errorMessage: string | null;
   conflict: DriveConflictInfo | null;
+  /** Modifiche salvate solo su questo dispositivo, calcolate quando il collegamento è in pausa. */
+  hasUnsyncedChanges: boolean;
   connect: () => Promise<void>;
   disconnect: () => void;
   pushNow: () => Promise<void>;
@@ -91,6 +100,17 @@ function parseSyncBase(raw: string | null): SyncBase | null {
   try {
     const parsed = JSON.parse(raw) as SyncBase;
     return parsed?.current?.revision && parsed.current.state?.months ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Il token resta dopo la scadenza: ricorda che questo dispositivo è collegato a Drive. */
+function parseToken(raw: string | null): DriveToken | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as DriveToken;
+    return parsed?.accessToken && typeof parsed.expiresAt === 'number' ? parsed : null;
   } catch {
     return null;
   }
@@ -127,11 +147,14 @@ export function useGoogleDriveSync(
   const [clientId, setClientIdState] = useState<string>(() => readStored(CLIENT_ID_KEY) || envClientId);
   const [autoSync, setAutoSyncState] = useState<boolean>(() => readStored(AUTOSYNC_KEY) !== 'false');
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(() => readStored(LAST_SYNC_KEY));
-  const [status, setStatus] = useState<DriveSyncStatus>('disconnected');
+  const [status, setStatus] = useState<DriveSyncStatus>(() =>
+    parseToken(readStored(TOKEN_KEY)) ? 'paused' : 'disconnected'
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [conflict, setConflict] = useState<DriveConflictInfo | null>(null);
 
-  const tokenRef = useRef<{ accessToken: string; expiresAt: number } | null>(null);
+  const tokenRef = useRef<DriveToken | null | undefined>(undefined);
+  if (tokenRef.current === undefined) tokenRef.current = parseToken(readStored(TOKEN_KEY));
   const stateRef = useRef<FinanceState>(state);
   const previousStateRef = useRef<FinanceState>(state);
   const statusRef = useRef<DriveSyncStatus>(status);
@@ -142,7 +165,17 @@ export function useGoogleDriveSync(
   stateRef.current = state;
   statusRef.current = status;
 
-  const connected = status !== 'disconnected' && status !== 'connecting' && tokenRef.current !== null;
+  const connected =
+    status !== 'disconnected' && status !== 'paused' && status !== 'connecting' && tokenRef.current !== null;
+  const hasUnsyncedChanges = useMemo(
+    () => status === 'paused' && !deepEqual(state, baseRef.current?.current.state),
+    [status, state]
+  );
+
+  const saveToken = useCallback((token: DriveToken | null) => {
+    tokenRef.current = token;
+    writeStored(TOKEN_KEY, token && JSON.stringify(token));
+  }, []);
 
   const setClientId = useCallback((val: string) => {
     setClientIdState(val);
@@ -158,15 +191,20 @@ export function useGoogleDriveSync(
     writeStored(LOCAL_MODIFIED_KEY, new Date().toISOString());
   }, []);
 
-  const ensureValidToken = useCallback(async (): Promise<string> => {
-    const current = tokenRef.current;
-    if (current && Date.now() < current.expiresAt) {
-      return current.accessToken;
-    }
-    const fresh = await requestGoogleDriveToken(clientId, '');
-    tokenRef.current = fresh;
-    return fresh.accessToken;
-  }, [clientId]);
+  /** Google rinnova l'accesso solo in risposta a un tocco: in automatico non si apre nessuna finestra. */
+  const ensureValidToken = useCallback(
+    async (interactive: boolean): Promise<string> => {
+      const current = tokenRef.current;
+      if (current && Date.now() < current.expiresAt) {
+        return current.accessToken;
+      }
+      if (!interactive) throw new Error('TOKEN_EXPIRED');
+      const fresh = await requestGoogleDriveToken(clientId, '');
+      saveToken(fresh);
+      return fresh.accessToken;
+    },
+    [clientId, saveToken]
+  );
 
   const rememberBase = useCallback((base: SyncBase, updatedAt: string) => {
     baseRef.current = base;
@@ -185,8 +223,8 @@ export function useGoogleDriveSync(
   );
 
   const syncOnce = useCallback(
-    async (mode: SyncMode, prefer?: MergePreference) => {
-      const token = await ensureValidToken();
+    async (mode: SyncMode, interactive: boolean, prefer?: MergePreference) => {
+      const token = await ensureValidToken(interactive);
       const isCurrent = () => tokenRef.current?.accessToken === token;
       lastCheckRef.current = Date.now();
 
@@ -286,24 +324,24 @@ export function useGoogleDriveSync(
 
   // Una sincronizzazione alla volta: due in parallelo si sovrascriverebbero a vicenda
   const runSync = useCallback(
-    (mode: SyncMode, prefer?: MergePreference): Promise<void> => {
+    (mode: SyncMode, interactive: boolean, prefer?: MergePreference): Promise<void> => {
       const run = async () => {
         if (!tokenRef.current) return;
         setErrorMessage(null);
         setStatus('syncing');
         try {
-          await syncOnce(mode, prefer);
+          await syncOnce(mode, interactive, prefer);
         } catch (err) {
           // Disconnesso nel frattempo: l'errore non interessa più
           if (!tokenRef.current) return;
-          const expired = err instanceof Error && err.message === 'TOKEN_EXPIRED';
-          // Senza token torna visibile il pulsante per riconnettersi
-          if (expired) tokenRef.current = null;
+          if (err instanceof Error && err.message === 'TOKEN_EXPIRED') {
+            saveToken({ ...tokenRef.current, expiresAt: 0 });
+            setStatus('paused');
+            return;
+          }
           setStatus('error');
           setErrorMessage(
-            expired
-              ? 'Sessione Google scaduta: clicca di nuovo "Connetti Google Drive".'
-              : err instanceof Error
+            err instanceof Error
               ? err.message
               : 'Errore durante la sincronizzazione con Google Drive.'
           );
@@ -312,40 +350,42 @@ export function useGoogleDriveSync(
       queueRef.current = queueRef.current.then(run);
       return queueRef.current;
     },
-    [syncOnce]
+    [saveToken, syncOnce]
   );
 
   const connect = useCallback(async () => {
     setErrorMessage(null);
     setStatus('connecting');
     try {
-      tokenRef.current = await requestGoogleDriveToken(clientId, 'select_account');
+      const linked = tokenRef.current;
+      if (!linked || Date.now() >= linked.expiresAt) {
+        saveToken(await requestGoogleDriveToken(clientId, linked ? '' : 'select_account'));
+      }
     } catch (err) {
-      tokenRef.current = null;
-      setStatus('error');
+      setStatus(tokenRef.current ? 'paused' : 'error');
       setErrorMessage(err instanceof Error ? err.message : 'Errore connessione Google Drive.');
       return;
     }
-    await runSync('connect');
-  }, [clientId, runSync]);
+    await runSync('connect', true);
+  }, [clientId, runSync, saveToken]);
 
   const disconnect = useCallback(() => {
     if (tokenRef.current) {
       revokeGoogleDriveToken(tokenRef.current.accessToken);
     }
-    tokenRef.current = null;
+    saveToken(null);
     setConflict(null);
     setErrorMessage(null);
     setStatus('disconnected');
-  }, []);
+  }, [saveToken]);
 
-  const pushNow = useCallback(() => runSync('push'), [runSync]);
-  const pullNow = useCallback(() => runSync('pull'), [runSync]);
+  const pushNow = useCallback(() => runSync('push', true), [runSync]);
+  const pullNow = useCallback(() => runSync('pull', true), [runSync]);
 
   const resolveConflict = useCallback(
     async (choice: 'use_remote' | 'use_local') => {
       if (!conflict) return;
-      await runSync('push', choice === 'use_remote' ? 'remote' : 'local');
+      await runSync('push', true, choice === 'use_remote' ? 'remote' : 'local');
     },
     [conflict, runSync]
   );
@@ -353,32 +393,42 @@ export function useGoogleDriveSync(
   // Auto-sync ritardato: parte solo se i dati sono diversi dall'ultima versione su Drive.
   // Non dipende da `status`, altrimenti ogni sincronizzazione ne avvierebbe un'altra.
   useEffect(() => {
-    const hasUnsyncedChanges = () => !deepEqual(stateRef.current, baseRef.current?.current.state);
+    const isUnsynced = () => !deepEqual(stateRef.current, baseRef.current?.current.state);
 
     if (previousStateRef.current !== state) {
       previousStateRef.current = state;
-      if (hasUnsyncedChanges()) writeStored(LOCAL_MODIFIED_KEY, new Date().toISOString());
+      if (isUnsynced()) writeStored(LOCAL_MODIFIED_KEY, new Date().toISOString());
     }
     if (!autoSync || !tokenRef.current) return;
 
     const timer = window.setTimeout(() => {
-      if (!tokenRef.current || statusRef.current === 'conflict' || !hasUnsyncedChanges()) return;
-      void runSync('push');
+      const waiting = statusRef.current === 'conflict' || statusRef.current === 'paused';
+      if (!tokenRef.current || waiting || !isUnsynced()) return;
+      void runSync('push', false);
     }, AUTO_SYNC_DELAY_MS);
 
     return () => window.clearTimeout(timer);
   }, [state, autoSync, runSync]);
+
+  // Alla riapertura riprende da dov'era, se l'accesso concesso da Google è ancora valido
+  const resumedRef = useRef(false);
+  useEffect(() => {
+    if (resumedRef.current) return;
+    resumedRef.current = true;
+    const token = tokenRef.current;
+    if (autoSync && token && Date.now() < token.expiresAt) void runSync('push', false);
+  }, [autoSync, runSync]);
 
   // Tornando sull'app o di nuovo online, riceve le modifiche fatte da altri dispositivi
   useEffect(() => {
     if (!autoSync) return;
     const check = () => {
       const token = tokenRef.current;
-      if (document.visibilityState !== 'visible' || !token || Date.now() >= token.expiresAt) return;
+      if (document.visibilityState !== 'visible' || !token) return;
       if (statusRef.current !== 'synced' && statusRef.current !== 'error') return;
       const checkedRecently = Date.now() - lastCheckRef.current < MIN_CHECK_INTERVAL_MS;
       if (statusRef.current === 'synced' && checkedRecently) return;
-      void runSync('push');
+      void runSync('push', false);
     };
     document.addEventListener('visibilitychange', check);
     window.addEventListener('focus', check);
@@ -394,10 +444,14 @@ export function useGoogleDriveSync(
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key === SYNC_BASE_KEY) baseRef.current = parseSyncBase(event.newValue);
+      if (event.key !== TOKEN_KEY) return;
+      tokenRef.current = parseToken(event.newValue);
+      if (!tokenRef.current) setStatus('disconnected');
+      else if (Date.now() < tokenRef.current.expiresAt) void runSync('push', false);
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, []);
+  }, [runSync]);
 
   return {
     clientId,
@@ -409,6 +463,7 @@ export function useGoogleDriveSync(
     lastSyncedAt,
     errorMessage,
     conflict,
+    hasUnsyncedChanges,
     connect,
     disconnect,
     pushNow,

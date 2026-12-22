@@ -60,6 +60,9 @@ export const Layout: React.FC<LayoutProps> = ({
     acceptKeywordSuggestion,
     dismissKeywordSuggestion,
     driveSync,
+    pendingUndo,
+    undoDelete,
+    dismissUndo,
   } = useFinance();
   const { resolvedScheme, toggleTheme } = useColorScheme();
   const [kwInput, setKwInput] = useState('');
@@ -79,6 +82,12 @@ export const Layout: React.FC<LayoutProps> = ({
     window.addEventListener('beforeinstallprompt', handler);
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
+
+  useEffect(() => {
+    if (!pendingUndo) return;
+    const timer = window.setTimeout(dismissUndo, 8000);
+    return () => window.clearTimeout(timer);
+  }, [pendingUndo, dismissUndo]);
 
   const handleInstallPwa = async () => {
     if (!installPrompt) return;
@@ -104,7 +113,7 @@ export const Layout: React.FC<LayoutProps> = ({
           <div>
             <p className="text-sm font-bold tracking-tight">Gestione Stipendio</p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Anno {state.settings.annoLavoro} · PWA
+              Anno {new Date().getFullYear()} · PWA
             </p>
           </div>
         </div>
@@ -186,6 +195,8 @@ export const Layout: React.FC<LayoutProps> = ({
                 onClick={() => {
                   if (driveSync.connected && driveSync.status !== 'conflict') {
                     void driveSync.pushNow();
+                  } else if (driveSync.status === 'paused') {
+                    void driveSync.connect();
                   } else {
                     onSelectTab('settings');
                   }
@@ -197,6 +208,8 @@ export const Layout: React.FC<LayoutProps> = ({
                     ? 'Sincronizzazione Google Drive in corso...'
                     : driveSync.status === 'conflict'
                     ? 'Conflitto di sincronizzazione: apri Impostazioni'
+                    : driveSync.status === 'paused'
+                    ? 'Ricollega Google Drive'
                     : 'Configura sincronizzazione Google Drive'
                 }
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
@@ -204,7 +217,9 @@ export const Layout: React.FC<LayoutProps> = ({
                     ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
                     : driveSync.status === 'syncing' || driveSync.status === 'connecting'
                     ? 'border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
-                    : driveSync.status === 'conflict' || driveSync.status === 'error'
+                    : driveSync.status === 'conflict' ||
+                      driveSync.status === 'error' ||
+                      driveSync.status === 'paused'
                     ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
                     : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
                 }`}
@@ -223,6 +238,8 @@ export const Layout: React.FC<LayoutProps> = ({
                     ? 'Sync...'
                     : driveSync.status === 'conflict'
                     ? 'Conflitto'
+                    : driveSync.status === 'paused'
+                    ? 'Ricollega'
                     : 'Cloud Off'}
                 </span>
               </button>
@@ -255,6 +272,26 @@ export const Layout: React.FC<LayoutProps> = ({
               </button>
             </div>
           </div>
+
+          {driveSync.status === 'paused' && (
+            <div
+              role="status"
+              className="mx-auto mt-3 flex max-w-7xl items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-100"
+            >
+              <span>
+                {driveSync.hasUnsyncedChanges
+                  ? 'Ci sono modifiche salvate solo su questo dispositivo.'
+                  : 'Google Drive è in pausa: le nuove modifiche resteranno su questo dispositivo.'}
+              </span>
+              <button
+                type="button"
+                onClick={() => void driveSync.connect()}
+                className="shrink-0 rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-500"
+              >
+                Ricollega Drive
+              </button>
+            </div>
+          )}
 
           {/* Keyword Rule Learning Banner */}
           {pendingKeywordSuggestion && (
@@ -314,6 +351,22 @@ export const Layout: React.FC<LayoutProps> = ({
       >
         <Plus className="h-6 w-6" aria-hidden="true" />
       </button>
+
+      {pendingUndo && (
+        <div
+          role="status"
+          className="fixed bottom-20 left-4 right-20 z-40 flex items-center justify-between gap-3 rounded-xl bg-slate-900 px-4 py-3 text-sm text-white shadow-lg md:bottom-6 md:left-auto md:right-24 md:w-96 dark:bg-slate-100 dark:text-slate-900"
+        >
+          <span className="min-w-0 truncate">{pendingUndo.label}</span>
+          <button
+            type="button"
+            onClick={undoDelete}
+            className="shrink-0 font-semibold text-emerald-400 hover:underline dark:text-emerald-700"
+          >
+            Annulla
+          </button>
+        </div>
+      )}
 
       {/* Mobile Bottom Navigation */}
       <nav

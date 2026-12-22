@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Sparkles, TrendingUp } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import type { Expense, TipologiaSpesa } from '../types/finance';
-import { getCurrentMonthKey, makeMonthKey, matchCategory, toLocalIsoDate } from '../utils/financeEngine';
+import { getCurrentMonthKey, getSelectableMonths, matchCategory, toLocalIsoDate } from '../utils/financeEngine';
+import { formatAmountInput, parseAmount } from '../utils/amount';
 import { MONTH_NAMES_IT } from '../utils/formatters';
 import { CategoryBadge } from './ui/CategoryBadge';
 import { ModalDialog } from './ui/ModalDialog';
@@ -50,7 +51,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
       setNoDate(exp.data === null);
       setDescrizione(exp.descrizione);
       setIsRefund(exp.importo < 0);
-      setImportoStr(Math.abs(exp.importo).toString());
+      setImportoStr(formatAmountInput(Math.abs(exp.importo)));
       setTipologia(exp.tipologia);
       setCatManuale(exp.catManuale ?? '');
       setIsInvestimento(exp.isInvestimento);
@@ -93,20 +94,10 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     return autoCategory;
   }, [catManuale, isInvestimento, autoCategory]);
 
-  const monthOptions = useMemo(() => {
-    const keys = new Set(Object.keys(state.months));
-    const years = new Set([
-      state.settings.annoLavoro,
-      Number(getCurrentMonthKey().split('-')[0]),
-      Number(defaultMonthKey.split('-')[0]),
-    ]);
-    for (const year of years) {
-      for (let m = 1; m <= 12; m++) {
-        keys.add(makeMonthKey(year, m));
-      }
-    }
-    return Array.from(keys).sort();
-  }, [state.months, state.settings.annoLavoro, defaultMonthKey]);
+  const monthOptions = useMemo(
+    () => getSelectableMonths(state, defaultMonthKey),
+    [state, defaultMonthKey]
+  );
 
   const handleCatManualeChange = (val: string) => {
     setCatManuale(val);
@@ -128,7 +119,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanedAmount = Number(importoStr.replace(',', '.').trim());
+    const cleanedAmount = parseAmount(importoStr);
     if (!Number.isFinite(cleanedAmount) || cleanedAmount === 0) {
       setErrorMsg('Inserisci un importo valido diverso da zero.');
       return;
@@ -137,8 +128,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     const signedAmount =
       mode === 'uscita' ? (isRefund ? -Math.abs(cleanedAmount) : cleanedAmount) : Math.abs(cleanedAmount);
 
-    const [y, m] = monthKey.split('-').map(Number);
-    ensureMonthOpen(y, m);
+    ensureMonthOpen(monthKey);
 
     if (mode === 'entrata') {
       addExtraIncome(monthKey, {

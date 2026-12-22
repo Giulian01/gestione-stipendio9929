@@ -23,6 +23,45 @@ export function getCurrentMonthKey(): string {
   return makeMonthKey(today.getFullYear(), today.getMonth() + 1);
 }
 
+/** Anni con dati più quello in corso, così a gennaio il nuovo anno è già disponibile. */
+export function withCurrentYear(years: number[]): number[] {
+  return Array.from(new Set([...years, new Date().getFullYear()])).sort((a, b) => a - b);
+}
+
+/** Tutti i mesi selezionabili: quelli registrati e i dodici degli anni in uso. */
+export function getSelectableMonths(state: FinanceState, ...extraKeys: string[]): string[] {
+  const keys = new Set(Object.keys(state.months));
+  const years = new Set(
+    [getCurrentMonthKey(), ...extraKeys].map((key) => Number(key.split('-')[0]))
+  );
+  years.add(state.settings.annoLavoro);
+  for (const year of years) {
+    for (let m = 1; m <= 12; m++) keys.add(makeMonthKey(year, m));
+  }
+  return Array.from(keys).sort();
+}
+
+/**
+ * Apre un mese aggiungendo, se richiesto, le ricorrenti. I mesi passati non vengono mai riempiti da
+ * soli: cambierebbero il saldo di tutti i mesi successivi.
+ */
+export function openMonth(
+  state: FinanceState,
+  monthKey: string,
+  currentMonthKey = getCurrentMonthKey()
+): FinanceState {
+  const [year, month] = monthKey.split('-').map(Number);
+  const existing = state.months[monthKey];
+  const generate =
+    state.settings.autoGeneraRicorrenti &&
+    monthKey >= currentMonthKey &&
+    !existing?.ricorrentiGenerati;
+  if (existing && !generate) return state;
+  const base = existing ?? createEmptyMonth(year, month);
+  const opened = generate ? generateMissingRecurringForMonth(base, state.recurring).updatedMonth : base;
+  return { ...state, months: { ...state.months, [monthKey]: opened } };
+}
+
 export function createEmptyMonth(year: number, month: number): MonthData {
   return {
     monthKey: makeMonthKey(year, month),

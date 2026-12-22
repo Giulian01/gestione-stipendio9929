@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { INITIAL_FINANCE_STATE } from '../data/initialSeed';
 import { useGoogleDriveSync, type GoogleDriveSyncHandle } from '../hooks/useGoogleDriveSync';
 import type {
@@ -14,15 +14,15 @@ import type {
   RecurringItem,
   TipologiaSpesa,
 } from '../types/finance';
-import { parseExcelWorkbook } from '../utils/excelParser';
 import {
   computeTimeline,
   createEmptyMonth,
   generateMissingRecurringForMonth,
   getEffectiveCategory,
-  makeMonthKey,
   matchCategory,
+  openMonth,
   suggestKeywordFromDescription,
+  toLocalIsoDate,
 } from '../utils/financeEngine';
 import { normalizeTypo, slugifyId } from '../utils/normalizer';
 
@@ -48,6 +48,30 @@ function loadInitialState(): FinanceState {
   return INITIAL_FINANCE_STATE;
 }
 
+type StateUpdate = (prev: FinanceState) => FinanceState;
+
+interface PendingUndo {
+  label: string;
+  restore: StateUpdate;
+}
+
+function withoutId<T extends { id: string }>(items: T[], id: string): T[] {
+  return items.filter((item) => item.id !== id);
+}
+
+function insertAt<T extends { id: string }>(items: T[], item: T, index: number): T[] {
+  if (items.some((other) => other.id === item.id)) return items;
+  return [...items.slice(0, index), item, ...items.slice(index)];
+}
+
+function updateMonth(monthKey: string, change: (month: MonthData) => MonthData): StateUpdate {
+  return (prev) => {
+    const [y, m] = monthKey.split('-').map(Number);
+    const month = prev.months[monthKey] ?? createEmptyMonth(y, m);
+    return { ...prev, months: { ...prev.months, [monthKey]: change(month) } };
+  };
+}
+
 interface FinanceContextValue {
   state: FinanceState;
   timeline: ReturnType<typeof computeTimeline>;
@@ -55,7 +79,10 @@ interface FinanceContextValue {
   dismissKeywordSuggestion: () => void;
   acceptKeywordSuggestion: (keyword: string, categoria: string) => void;
   updateSettings: (patch: Partial<AppSettings>) => void;
-  ensureMonthOpen: (year: number, month: number) => void;
+  pendingUndo: PendingUndo | null;
+  undoDelete: () => void;
+  dismissUndo: () => void;
+  ensureMonthOpen: (monthKey: string) => void;
   updateMonthIncome: (monthKey: string, patch: { bustaPaga?: number; paghetta?: number }) => void;
   addExtraIncome: (monthKey: string, income: Omit<ExtraIncome, 'id'>) => void;
   deleteExtraIncome: (monthKey: string, incomeId: string) => void;
@@ -83,18 +110,7 @@ interface FinanceContextValue {
       tipologia: TipologiaSpesa;
     }
   ) => void;
-  importExcelFile: (
-    file: File
-  ) => Promise<{
-    monthsCount: number;
-    expensesCount: number;
-    categoriesCount: number;
-    rulesCount: number;
-    recurringCount: number;
-    debtsCount: number;
-  }>;
-  applyImportedState: (newState: FinanceState) => void;
-  importJsonBackup: (jsonText: string) => void;
+  replaceState: (newState: FinanceState) => void;
   resetToInitialSeed: () => void;
   driveSync: GoogleDriveSyncHandle;
 }
@@ -105,6 +121,9 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [state, setState] = useState<FinanceState>(loadInitialState);
   const [pendingKeywordSuggestion, setPendingKeywordSuggestion] =
     useState<KeywordSuggestion | null>(null);
+  const [pendingUndo, setPendingUndo] = useState<PendingUndo | null>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   useEffect(() => {
     try {
@@ -138,27 +157,25 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   }, []);
 
-  const ensureMonthOpen = useCallback((year: number, month: number) => {
-    const key = makeMonthKey(year, month);
-    setState((prev) => {
-      const existing = prev.months[key];
-      if (existing) {
-        if (prev.settings.autoGeneraRicorrenti && !existing.ricorrentiGenerati) {
-          const { updatedMonth } = generateMissingRecurringForMonth(existing, prev.recurring);
-          return { ...prev, months: { ...prev.months, [key]: updatedMonth } };
-        }
-        return prev;
-      }
-      const blank = createEmptyMonth(year, month);
-      const nextMonth = prev.settings.autoGeneraRicorrenti
-        ? generateMissingRecurringForMonth(blank, prev.recurring).updatedMonth
-        : blank;
-      return {
-        ...prev,
-        months: { ...prev.months, [key]: nextMonth },
-      };
-    });
+  const ensureMonthOpen = useCallback((monthKey: string) => {
+    setState((prev) => openMonth(prev, monthKey));
   }, []);
+
+  /** Elimina subito, lasciando all'utente qualche secondo per annullare. */
+  const deleteWithUndo = useCallback(
+    (label: string, remove: StateUpdate, restore: StateUpdate) => {
+      setState(remove);
+      setPendingUndo({ label, restore });
+    },
+    []
+  );
+
+  const undoDelete = useCallback(() => {
+    if (pendingUndo) setState(pendingUndo.restore);
+    setPendingUndo(null);
+  }, [pendingUndo]);
+
+  const dismissUndo = useCallback(() => setPendingUndo(null), []);
 
   const updateMonthIncome = useCallback(
     (monthKey: string, patch: { bustaPaga?: number; paghetta?: number }) => {
@@ -201,22 +218,21 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
   }, []);
 
-  const deleteExtraIncome = useCallback((monthKey: string, incomeId: string) => {
-    setState((prev) => {
-      const current = prev.months[monthKey];
-      if (!current) return prev;
-      return {
-        ...prev,
-        months: {
-          ...prev.months,
-          [monthKey]: {
-            ...current,
-            altreEntrate: current.altreEntrate.filter((i) => i.id !== incomeId),
-          },
-        },
-      };
-    });
-  }, []);
+  const deleteExtraIncome = useCallback(
+    (monthKey: string, incomeId: string) => {
+      const list = stateRef.current.months[monthKey]?.altreEntrate ?? [];
+      const index = list.findIndex((i) => i.id === incomeId);
+      if (index < 0) return;
+      const update = (change: (items: ExtraIncome[]) => ExtraIncome[]): StateUpdate =>
+        updateMonth(monthKey, (m) => ({ ...m, altreEntrate: change(m.altreEntrate) }));
+      deleteWithUndo(
+        `Entrata "${list[index].descrizione}" eliminata`,
+        update((items) => withoutId(items, incomeId)),
+        update((items) => insertAt(items, list[index], index))
+      );
+    },
+    [deleteWithUndo]
+  );
 
   const maybePromptKeyword = useCallback(
     (descrizione: string, catManuale: string | null, rules: KeywordRule[]) => {
@@ -310,42 +326,35 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [maybePromptKeyword]
   );
 
-  const deleteExpense = useCallback((monthKey: string, expenseId: string) => {
-    setState((prev) => {
-      const current = prev.months[monthKey];
-      if (!current) return prev;
-      return {
-        ...prev,
-        months: {
-          ...prev.months,
-          [monthKey]: {
-            ...current,
-            uscite: current.uscite.filter((u) => u.id !== expenseId),
-          },
-        },
-      };
-    });
-  }, []);
+  const deleteExpense = useCallback(
+    (monthKey: string, expenseId: string) => {
+      const list = stateRef.current.months[monthKey]?.uscite ?? [];
+      const index = list.findIndex((u) => u.id === expenseId);
+      if (index < 0) return;
+      const update = (change: (items: Expense[]) => Expense[]): StateUpdate =>
+        updateMonth(monthKey, (m) => ({ ...m, uscite: change(m.uscite) }));
+      deleteWithUndo(
+        `"${list[index].descrizione || 'Senza descrizione'}" eliminata`,
+        update((items) => withoutId(items, expenseId)),
+        update((items) => insertAt(items, list[index], index))
+      );
+    },
+    [deleteWithUndo]
+  );
 
   const generateRecurringInMonth = useCallback((monthKey: string) => {
-    let added = 0;
-    setState((prev) => {
+    const generate = (current: FinanceState) => {
       const [y, m] = monthKey.split('-').map(Number);
-      const current = prev.months[monthKey] ?? createEmptyMonth(y, m);
-      const { updatedMonth, addedCount } = generateMissingRecurringForMonth(
-        current,
-        prev.recurring
+      return generateMissingRecurringForMonth(
+        current.months[monthKey] ?? createEmptyMonth(y, m),
+        current.recurring
       );
-      added = addedCount;
-      return {
-        ...prev,
-        months: {
-          ...prev.months,
-          [monthKey]: updatedMonth,
-        },
-      };
-    });
-    return added;
+    };
+    setState((prev) => ({
+      ...prev,
+      months: { ...prev.months, [monthKey]: generate(prev).updatedMonth },
+    }));
+    return generate(stateRef.current).addedCount;
   }, []);
 
   const dismissKeywordSuggestion = useCallback(() => {
@@ -417,17 +426,31 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
   }, []);
 
-  const deleteCategory = useCallback((id: string) => {
-    setState((prev) => {
-      const target = prev.categories.find((c) => c.id === id);
-      if (!target || target.nome === 'Altro' || target.nome === 'Investimenti') return prev;
-      return {
-        ...prev,
-        categories: prev.categories.filter((c) => c.id !== id),
-        keywordRules: prev.keywordRules.filter((r) => r.categoria !== target.nome),
-      };
-    });
-  }, []);
+  const deleteCategory = useCallback(
+    (id: string) => {
+      const { categories, keywordRules } = stateRef.current;
+      const index = categories.findIndex((c) => c.id === id);
+      const target = categories[index];
+      if (!target || target.nome === 'Altro' || target.nome === 'Investimenti') return;
+      deleteWithUndo(
+        `Categoria "${target.nome}" eliminata`,
+        (prev) => ({
+          ...prev,
+          categories: withoutId(prev.categories, id),
+          keywordRules: prev.keywordRules.filter((r) => r.categoria !== target.nome),
+        }),
+        (prev) => ({
+          ...prev,
+          categories: insertAt(prev.categories, target, index),
+          keywordRules: keywordRules.reduce(
+            (rules, rule, i) => (rule.categoria === target.nome ? insertAt(rules, rule, i) : rules),
+            prev.keywordRules
+          ),
+        })
+      );
+    },
+    [deleteWithUndo]
+  );
 
   const addKeywordRule = useCallback((keyword: string, categoria: string) => {
     const clean = keyword.trim().toLowerCase();
@@ -444,12 +467,19 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
   }, []);
 
-  const deleteKeywordRule = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      keywordRules: prev.keywordRules.filter((r) => r.id !== id),
-    }));
-  }, []);
+  const deleteKeywordRule = useCallback(
+    (id: string) => {
+      const list = stateRef.current.keywordRules;
+      const index = list.findIndex((item) => item.id === id);
+      if (index < 0) return;
+      deleteWithUndo(
+        `Regola "${list[index].keyword}" eliminata`,
+        (prev) => ({ ...prev, keywordRules: withoutId(prev.keywordRules, id) }),
+        (prev) => ({ ...prev, keywordRules: insertAt(prev.keywordRules, list[index], index) })
+      );
+    },
+    [deleteWithUndo]
+  );
 
   const addRecurring = useCallback((item: Omit<RecurringItem, 'id'>) => {
     const cleaned = normalizeTypo(item.descrizione);
@@ -484,12 +514,19 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   }, []);
 
-  const deleteRecurring = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      recurring: prev.recurring.filter((r) => r.id !== id),
-    }));
-  }, []);
+  const deleteRecurring = useCallback(
+    (id: string) => {
+      const list = stateRef.current.recurring;
+      const index = list.findIndex((item) => item.id === id);
+      if (index < 0) return;
+      deleteWithUndo(
+        `Ricorrente "${list[index].descrizione}" eliminata`,
+        (prev) => ({ ...prev, recurring: withoutId(prev.recurring, id) }),
+        (prev) => ({ ...prev, recurring: insertAt(prev.recurring, list[index], index) })
+      );
+    },
+    [deleteWithUndo]
+  );
 
   const addDebt = useCallback((item: Omit<DebtItem, 'id'>) => {
     setState((prev) => ({
@@ -511,12 +548,19 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   }, []);
 
-  const deleteDebt = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      debts: prev.debts.filter((d) => d.id !== id),
-    }));
-  }, []);
+  const deleteDebt = useCallback(
+    (id: string) => {
+      const list = stateRef.current.debts;
+      const index = list.findIndex((item) => item.id === id);
+      if (index < 0) return;
+      deleteWithUndo(
+        `Debito "${list[index].voce}" eliminato`,
+        (prev) => ({ ...prev, debts: withoutId(prev.debts, id) }),
+        (prev) => ({ ...prev, debts: insertAt(prev.debts, list[index], index) })
+      );
+    },
+    [deleteWithUndo]
+  );
 
   const settleDebt = useCallback(
     (
@@ -531,7 +575,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setState((prev) => {
         const debt = prev.debts.find((d) => d.id === debtId);
         if (!debt) return prev;
-        const todayIso = new Date().toISOString().slice(0, 10);
+        const todayIso = toLocalIsoDate(new Date());
         const nextDebts = prev.debts.map((d) =>
           d.id === debtId
             ? {
@@ -576,30 +620,15 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     []
   );
 
-  const importExcelFile = useCallback(async (file: File) => {
-    const buffer = await file.arrayBuffer();
-    const result = parseExcelWorkbook(buffer);
-    setState(result.state);
-    return result.summary;
-  }, []);
-
-  const applyImportedState = useCallback((newState: FinanceState) => {
+  // Dopo una sostituzione dei dati l'ultima eliminazione non è più annullabile
+  const replaceState = useCallback((newState: FinanceState) => {
+    setPendingUndo(null);
     setState(newState);
   }, []);
 
-  const importJsonBackup = useCallback((jsonText: string) => {
-    const parsed = JSON.parse(jsonText) as FinanceState;
-    if (!parsed || typeof parsed !== 'object' || !parsed.months || !parsed.settings) {
-      throw new Error('File JSON non valido per Gestione Stipendio.');
-    }
-    setState(parsed);
-  }, []);
+  const resetToInitialSeed = useCallback(() => replaceState(INITIAL_FINANCE_STATE), [replaceState]);
 
-  const resetToInitialSeed = useCallback(() => {
-    setState(INITIAL_FINANCE_STATE);
-  }, []);
-
-  const driveSync = useGoogleDriveSync(state, INITIAL_FINANCE_STATE, applyImportedState);
+  const driveSync = useGoogleDriveSync(state, INITIAL_FINANCE_STATE, setState);
 
   const value = useMemo<FinanceContextValue>(
     () => ({
@@ -609,6 +638,9 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       dismissKeywordSuggestion,
       acceptKeywordSuggestion,
       updateSettings,
+      pendingUndo,
+      undoDelete,
+      dismissUndo,
       ensureMonthOpen,
       updateMonthIncome,
       addExtraIncome,
@@ -629,9 +661,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       updateDebt,
       deleteDebt,
       settleDebt,
-      importExcelFile,
-      applyImportedState,
-      importJsonBackup,
+      replaceState,
       resetToInitialSeed,
       driveSync,
     }),
@@ -642,6 +672,9 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       dismissKeywordSuggestion,
       acceptKeywordSuggestion,
       updateSettings,
+      pendingUndo,
+      undoDelete,
+      dismissUndo,
       ensureMonthOpen,
       updateMonthIncome,
       addExtraIncome,
@@ -662,9 +695,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       updateDebt,
       deleteDebt,
       settleDebt,
-      importExcelFile,
-      applyImportedState,
-      importJsonBackup,
+      replaceState,
       resetToInitialSeed,
       driveSync,
     ]

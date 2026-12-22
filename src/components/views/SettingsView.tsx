@@ -22,9 +22,16 @@ import { useFinance } from '../../context/FinanceContext';
 import { useColorScheme, type ColorSchemePreference } from '../../hooks/useColorScheme';
 import type { FinanceState } from '../../types/finance';
 import { parseExcelWorkbook } from '../../utils/excelParser';
-import { exportMovementsToCsv, matchCategory } from '../../utils/financeEngine';
+import { exportMovementsToCsv, matchCategory, toLocalIsoDate } from '../../utils/financeEngine';
+import { formatMonthLabel } from '../../utils/formatters';
+import { countMovements, mergeExcelImport, parseJsonBackup } from '../../utils/importState';
+import { AmountInput } from '../ui/AmountInput';
 import { CategoryBadge } from '../ui/CategoryBadge';
 import { ModalDialog } from '../ui/ModalDialog';
+
+function listMonths(keys: string[]): string {
+  return keys.length > 0 ? [...keys].sort().map(formatMonthLabel).join(', ') : 'nessuno';
+}
 
 export const SettingsView: React.FC = () => {
   const {
@@ -34,8 +41,7 @@ export const SettingsView: React.FC = () => {
     deleteCategory,
     addKeywordRule,
     deleteKeywordRule,
-    applyImportedState,
-    importJsonBackup,
+    replaceState,
     resetToInitialSeed,
     driveSync,
   } = useFinance();
@@ -88,6 +94,7 @@ export const SettingsView: React.FC = () => {
       debtsCount: number;
     };
   } | null>(null);
+  const [jsonPreview, setJsonPreview] = useState<FinanceState | null>(null);
   const [resetModalOpen, setResetModalOpen] = useState(false);
 
   const testMatch = useMemo(
@@ -126,7 +133,7 @@ export const SettingsView: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `gestione-stipendio-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `gestione-stipendio-backup-${toLocalIsoDate(new Date())}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -136,9 +143,7 @@ export const SettingsView: React.FC = () => {
     e.target.value = '';
     if (!file) return;
     try {
-      const text = await file.text();
-      importJsonBackup(text);
-      setStatusBanner({ type: 'ok', text: 'Backup JSON ripristinato correttamente.' });
+      setJsonPreview(parseJsonBackup(await file.text()));
     } catch (err) {
       setStatusBanner({
         type: 'err',
@@ -153,7 +158,7 @@ export const SettingsView: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `movimenti-stipendio-${state.settings.annoLavoro}.csv`;
+    a.download = `movimenti-stipendio-${toLocalIsoDate(new Date())}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -204,7 +209,9 @@ export const SettingsView: React.FC = () => {
                 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                 : driveSync.status === 'syncing' || driveSync.status === 'connecting'
                 ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
-                : driveSync.status === 'conflict' || driveSync.status === 'error'
+                : driveSync.status === 'conflict' ||
+                  driveSync.status === 'error' ||
+                  driveSync.status === 'paused'
                 ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                 : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
             }`}
@@ -222,6 +229,8 @@ export const SettingsView: React.FC = () => {
               ? 'Conflitto rilevato'
               : driveSync.status === 'error'
               ? 'Errore sync'
+              : driveSync.status === 'paused'
+              ? 'Da ricollegare'
               : 'Non connesso'}
           </span>
         </div>
@@ -278,7 +287,7 @@ export const SettingsView: React.FC = () => {
               className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
             >
               <Cloud className="h-4 w-4" aria-hidden="true" />
-              Connetti Google Drive
+              {driveSync.status === 'paused' ? 'Ricollega Google Drive' : 'Connetti Google Drive'}
             </button>
           ) : (
             <>
@@ -417,14 +426,10 @@ export const SettingsView: React.FC = () => {
               <label htmlFor="set-thresh" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
                 Soglia spese rilevanti (€)
               </label>
-              <input
+              <AmountInput
                 id="set-thresh"
-                type="number"
-                step="1"
                 value={state.settings.sogliaSpeseRilevanti}
-                onChange={(e) =>
-                  updateSettings({ sogliaSpeseRilevanti: Number(e.target.value) || 0 })
-                }
+                onChange={(sogliaSpeseRilevanti) => updateSettings({ sogliaSpeseRilevanti })}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-950"
               />
             </div>
@@ -433,14 +438,10 @@ export const SettingsView: React.FC = () => {
               <label htmlFor="set-init" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
                 Saldo iniziale primo mese (€)
               </label>
-              <input
+              <AmountInput
                 id="set-init"
-                type="number"
-                step="0.01"
                 value={state.settings.saldoInizialePrimoMese}
-                onChange={(e) =>
-                  updateSettings({ saldoInizialePrimoMese: Number(e.target.value) || 0 })
-                }
+                onChange={(saldoInizialePrimoMese) => updateSettings({ saldoInizialePrimoMese })}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-950"
               />
             </div>
@@ -454,7 +455,7 @@ export const SettingsView: React.FC = () => {
                 onChange={(e) => updateSettings({ autoGeneraRicorrenti: e.target.checked })}
                 className="rounded"
               />
-              Genera automaticamente le spese ricorrenti (SI) all&apos;apertura di un nuovo mese
+              Aggiungi da sole le spese ricorrenti (SI) quando inizi a usare il mese corrente o uno futuro
             </label>
             <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium">
               <input
@@ -753,7 +754,7 @@ export const SettingsView: React.FC = () => {
         open={Boolean(excelPreview)}
         onClose={() => setExcelPreview(null)}
         title="Anteprima importazione Excel"
-        subtitle="Verifica i dati estratti dal file .xlsx prima di sostituire i dati correnti"
+        subtitle="Vengono sostituiti solo i mesi presenti nel file"
       >
         {excelPreview && (
           <div className="space-y-4">
@@ -777,6 +778,26 @@ export const SettingsView: React.FC = () => {
                 Debiti: <strong>{excelPreview.summary.debtsCount}</strong>
               </li>
             </ul>
+            <div className="space-y-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+              <p>
+                <strong>Mesi sostituiti:</strong> {listMonths(Object.keys(excelPreview.state.months))}.
+                I {countMovements(state, Object.keys(excelPreview.state.months))} movimenti attuali di
+                questi mesi, comprese le modifiche fatte nell&apos;app, verranno rimpiazzati da quelli
+                del file.
+              </p>
+              <p>
+                <strong>Mesi conservati:</strong>{' '}
+                {listMonths(Object.keys(state.months).filter((k) => !excelPreview.state.months[k]))}.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleExportJson}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Scarica prima una copia dei dati attuali
+            </button>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
@@ -788,16 +809,69 @@ export const SettingsView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  applyImportedState(excelPreview.state);
+                  replaceState(mergeExcelImport(state, excelPreview.state));
                   setExcelPreview(null);
                   setStatusBanner({
                     type: 'ok',
-                    text: 'Workbook Excel importato con successo!',
+                    text: 'Excel importato: aggiornati solo i mesi presenti nel file.',
                   });
                 }}
                 className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500"
               >
                 Conferma importazione
+              </button>
+            </div>
+          </div>
+        )}
+      </ModalDialog>
+
+      {/* JSON Backup Confirmation Modal */}
+      <ModalDialog
+        open={Boolean(jsonPreview)}
+        onClose={() => setJsonPreview(null)}
+        title="Ripristinare questo backup?"
+        subtitle="Tutti i dati attuali verranno sostituiti da quelli del file."
+      >
+        {jsonPreview && (
+          <div className="space-y-4">
+            <ul className="space-y-2 text-xs">
+              {[
+                { label: 'Dati attuali', data: state },
+                { label: 'Backup', data: jsonPreview },
+              ].map(({ label, data }) => (
+                <li key={label} className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
+                  <strong>{label}:</strong> {countMovements(data)} movimenti ·{' '}
+                  {listMonths(Object.keys(data.months))}
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={handleExportJson}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Scarica prima una copia dei dati attuali
+            </button>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setJsonPreview(null)}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
+              >
+                Annulla
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  replaceState(jsonPreview);
+                  setJsonPreview(null);
+                  setStatusBanner({ type: 'ok', text: 'Backup JSON ripristinato correttamente.' });
+                }}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500"
+              >
+                Sostituisci i dati
               </button>
             </div>
           </div>

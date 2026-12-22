@@ -10,7 +10,14 @@ import {
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import type { DebtItem, RecurringItem, StatoDebito, TipologiaSpesa } from '../../types/finance';
-import { createEmptyMonth, getMissingRecurringForMonth, makeMonthKey } from '../../utils/financeEngine';
+import {
+  createEmptyMonth,
+  getCurrentMonthKey,
+  getMissingRecurringForMonth,
+  getSelectableMonths,
+  toLocalIsoDate,
+} from '../../utils/financeEngine';
+import { formatAmountInput, parseAmount } from '../../utils/amount';
 import { formatCurrency, formatDateFull, MONTH_NAMES_IT } from '../../utils/formatters';
 import { CategoryBadge } from '../ui/CategoryBadge';
 import { ModalDialog } from '../ui/ModalDialog';
@@ -27,16 +34,10 @@ export const RecurringDebtsView: React.FC = () => {
     updateDebt,
     deleteDebt,
     settleDebt,
-    ensureMonthOpen,
   } = useFinance();
 
   // Month picker for recurring generation
-  const defaultGenMonth = useMemo(() => {
-    const keys = Object.keys(state.months).sort();
-    return keys[keys.length - 1] ?? makeMonthKey(state.settings.annoLavoro, new Date().getMonth() + 1);
-  }, [state.months, state.settings.annoLavoro]);
-
-  const [genMonthKey, setGenMonthKey] = useState(defaultGenMonth);
+  const [genMonthKey, setGenMonthKey] = useState(getCurrentMonthKey);
   const [genFeedback, setGenFeedback] = useState<string | null>(null);
 
   // Recurring Modal
@@ -61,21 +62,15 @@ export const RecurringDebtsView: React.FC = () => {
   // Settle Debt Modal
   const [settleTarget, setSettleTarget] = useState<DebtItem | null>(null);
   const [settleCreateExpense, setSettleCreateExpense] = useState(true);
-  const [settleMonthKey, setSettleMonthKey] = useState(defaultGenMonth);
-  const [settleDate, setSettleDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [settleMonthKey, setSettleMonthKey] = useState(getCurrentMonthKey);
+  const [settleDate, setSettleDate] = useState(() => toLocalIsoDate(new Date()));
   const [settleTipologia, setSettleTipologia] = useState<TipologiaSpesa>('ORDINARIA');
 
   const activeRecurring = state.recurring.filter((r) => r.attiva);
   const monthlyRecurringTotal = activeRecurring.reduce((a, r) => a + r.importo, 0);
   const annualRecurringTotal = monthlyRecurringTotal * 12;
 
-  const monthOptions = useMemo(() => {
-    const keys = new Set(Object.keys(state.months));
-    for (let m = 1; m <= 12; m++) {
-      keys.add(makeMonthKey(state.settings.annoLavoro, m));
-    }
-    return Array.from(keys).sort();
-  }, [state.months, state.settings.annoLavoro]);
+  const monthOptions = useMemo(() => getSelectableMonths(state), [state]);
 
   const missingInTarget = useMemo(() => {
     const [y, m] = genMonthKey.split('-').map(Number);
@@ -85,7 +80,6 @@ export const RecurringDebtsView: React.FC = () => {
 
   const handleGenerateNow = () => {
     const [y, m] = genMonthKey.split('-').map(Number);
-    ensureMonthOpen(y, m);
     const count = generateRecurringInMonth(genMonthKey);
     const label = `${MONTH_NAMES_IT[m - 1]} ${y}`;
     setGenFeedback(
@@ -100,7 +94,7 @@ export const RecurringDebtsView: React.FC = () => {
     if (item) {
       setEditingRec(item);
       setRecDesc(item.descrizione);
-      setRecImporto(item.importo.toString());
+      setRecImporto(formatAmountInput(item.importo));
       setRecDay(item.giornoTipico.toString());
       setRecCat(item.categoria);
       setRecActive(item.attiva);
@@ -117,7 +111,7 @@ export const RecurringDebtsView: React.FC = () => {
 
   const submitRec = (e: React.FormEvent) => {
     e.preventDefault();
-    const num = Number(recImporto.replace(',', '.'));
+    const num = parseAmount(recImporto);
     if (!recDesc.trim() || !Number.isFinite(num)) return;
     const payload = {
       descrizione: recDesc.trim(),
@@ -138,7 +132,7 @@ export const RecurringDebtsView: React.FC = () => {
     if (item) {
       setEditingDebt(item);
       setDebtVoce(item.voce);
-      setDebtImporto(item.importo.toString());
+      setDebtImporto(formatAmountInput(item.importo));
       setDebtStato(item.stato);
       setDebtNote(item.note);
       setDebtDate(item.data ?? '');
@@ -148,14 +142,14 @@ export const RecurringDebtsView: React.FC = () => {
       setDebtImporto('');
       setDebtStato('Aperto');
       setDebtNote('');
-      setDebtDate(new Date().toISOString().slice(0, 10));
+      setDebtDate(toLocalIsoDate(new Date()));
     }
     setDebtModalOpen(true);
   };
 
   const submitDebt = (e: React.FormEvent) => {
     e.preventDefault();
-    const num = Number(debtImporto.replace(',', '.'));
+    const num = parseAmount(debtImporto);
     if (!debtVoce.trim() || !Number.isFinite(num)) return;
     const payload = {
       voce: debtVoce.trim(),
@@ -461,8 +455,8 @@ export const RecurringDebtsView: React.FC = () => {
                     onClick={() => {
                       setSettleTarget(debt);
                       setSettleCreateExpense(true);
-                      setSettleMonthKey(defaultGenMonth);
-                      setSettleDate(new Date().toISOString().slice(0, 10));
+                      setSettleMonthKey(getCurrentMonthKey());
+                      setSettleDate(toLocalIsoDate(new Date()));
                     }}
                     className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
                   >
