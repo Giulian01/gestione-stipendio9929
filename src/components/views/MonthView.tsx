@@ -134,7 +134,10 @@ export const MonthView: React.FC<MonthViewProps> = ({
     setExtraModalOpen(false);
   };
 
-  const saldoIniziale = computed?.saldoIniziale ?? state.settings.saldoInizialePrimoMese;
+  // Mese non ancora aperto: il saldo parte dalla chiusura dell'ultimo mese precedente.
+  const previousMonth = timeline.orderedMonths.filter((m) => m.monthKey < selectedMonthKey).at(-1);
+  const saldoIniziale =
+    computed?.saldoIniziale ?? previousMonth?.saldoFinale ?? state.settings.saldoInizialePrimoMese;
   const disponibilita = computed?.disponibilita ?? saldoIniziale + monthData.bustaPaga + monthData.paghetta;
   const usciteNette = computed?.usciteNette ?? 0;
   const saldoFinale = computed?.saldoFinale ?? disponibilita - usciteNette;
