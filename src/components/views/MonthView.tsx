@@ -208,9 +208,9 @@ export const MonthView: React.FC<MonthViewProps> = ({
   const previousMonth = timeline.orderedMonths.filter((m) => m.monthKey < selectedMonthKey).at(-1);
   const saldoIniziale =
     computed?.saldoIniziale ?? previousMonth?.saldoFinale ?? state.settings.saldoInizialePrimoMese;
-  const disponibilita = computed?.disponibilita ?? saldoIniziale + monthData.bustaPaga + monthData.paghetta;
+  const entrate = computed?.entrateTotali ?? monthData.bustaPaga + monthData.paghetta;
   const usciteNette = computed?.usciteNette ?? 0;
-  const saldoFinale = computed?.saldoFinale ?? disponibilita - usciteNette;
+  const saldoFinale = computed?.saldoFinale ?? saldoIniziale + entrate - usciteNette;
   const invMese = computed?.investimentiMese ?? 0;
   const rendMensile = computed?.rendimentoTeoricoMensile ?? 0;
 
@@ -313,7 +313,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
             className={saldoFinale < 0 ? 'text-rose-600 dark:text-rose-400' : ''}
           />
           <p className="text-lg text-slate-500 dark:text-slate-400">
-            {past ? 'rimasti a fine mese' : 'ti restano'}
+            {past ? 'rimasti sul conto a fine mese' : 'ti restano sul conto'}
           </p>
         </div>
 
@@ -332,16 +332,12 @@ export const MonthView: React.FC<MonthViewProps> = ({
           />
         </div>
 
-        <dl className="mt-4 flex gap-10 tabular-nums">
-          <div>
-            <dt className="hint">Spesi</dt>
-            <dd className="text-xl">{formatCurrency(usciteNette)}</dd>
-          </div>
-          <div>
-            <dt className="hint">Disponibili</dt>
-            <dd className="text-xl">{formatCurrency(disponibilita)}</dd>
-          </div>
-        </dl>
+        <p className="mt-4 text-lg tabular-nums">
+          Hai speso {formatCurrency(usciteNette)}{' '}
+          <span className="text-slate-500 dark:text-slate-400">
+            in {formatMonthLabel(selectedMonthKey).toLowerCase()}
+          </span>
+        </p>
 
         {missingRecurring.length > 0 && (
           <button type="button" onClick={handleGenerateRecurring} className="btn-2 mt-3">
@@ -407,34 +403,42 @@ export const MonthView: React.FC<MonthViewProps> = ({
                 Altra entrata
               </button>
             </div>
-            <dl className="space-y-2 tabular-nums">
-              {(
-                [
-                  ['Saldo dal mese prima', formatCurrency(saldoIniziale)],
-                  ...(computed && computed.rettifica !== 0 && state.settings.ripartenza
-                    ? [
-                        [
-                          `Ripartenza del ${formatDateFull(state.settings.ripartenza.data)}`,
-                          formatCurrency(computed.rettifica),
-                        ],
-                      ]
-                    : []),
-                  ['Spese ordinarie', formatCurrency(computed?.usciteOrdinarie ?? 0)],
-                  ['Imprevisti', formatCurrency(computed?.usciteImprevisti ?? 0)],
-                  ['Spese fisse', formatCurrency(computed?.usciteRicorrenti ?? 0)],
-                  ['Investiti questo mese', formatCurrency(invMese)],
+            <div className="tabular-nums">
+              <dl className="space-y-2">
+                {(
                   [
-                    `Resa stimata al ${formatPercent(state.settings.tassoAnnuoPercent, 2)}`,
-                    `+${formatCurrency(rendMensile)} al mese`,
-                  ],
-                ] as [string, string][]
-              ).map(([label, value]) => (
-                <div key={label} className="flex justify-between gap-4">
-                  <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
-                  <dd className="shrink-0">{value}</dd>
+                    ['Saldo dal mese prima', saldoIniziale],
+                    ['Entrate del mese', entrate],
+                    [
+                      `Correzione per ripartire dal saldo del ${formatDateFull(state.settings.ripartenza?.data ?? null)}`,
+                      computed?.rettifica ?? 0,
+                    ],
+                    ['Spese ordinarie', 0 - (computed?.usciteOrdinarie ?? 0)],
+                    ['Imprevisti', 0 - (computed?.usciteImprevisti ?? 0)],
+                    ['Spese fisse', 0 - (computed?.usciteRicorrenti ?? 0)],
+                  ] as const
+                ).map(
+                  ([label, value]) =>
+                    value !== 0 && (
+                      <div key={label} className="flex justify-between gap-4">
+                        <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
+                        <dd className="shrink-0">{formatCurrency(value)}</dd>
+                      </div>
+                    )
+                )}
+                <div className="flex justify-between gap-4 border-t border-[var(--ink)] pt-2 font-medium">
+                  <dt>{past ? 'Rimasti sul conto' : 'Ti restano sul conto'}</dt>
+                  <dd className="shrink-0">{formatCurrency(saldoFinale)}</dd>
                 </div>
-              ))}
-            </dl>
+              </dl>
+              {invMese !== 0 && (
+                <p className="hint mt-3">
+                  Tra le spese ci sono {formatCurrency(invMese)} investiti: al{' '}
+                  {formatPercent(state.settings.tassoAnnuoPercent, 2)} renderebbero circa{' '}
+                  {formatCurrency(rendMensile)} al mese.
+                </p>
+              )}
+            </div>
           </div>
         </details>
       </section>
