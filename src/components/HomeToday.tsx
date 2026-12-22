@@ -133,7 +133,7 @@ export const HomeToday: React.FC = () => {
               </div>
             )}
             <div className="flex justify-between gap-4">
-              <dt>Da spendere</dt>
+              <dt>Restano da spendere</dt>
               <dd className={budget.disponibile < 0 ? 'text-rose-600 dark:text-rose-400' : ''}>
                 {formatCurrency(budget.disponibile)}
               </dd>
