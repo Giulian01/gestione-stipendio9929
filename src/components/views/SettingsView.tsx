@@ -84,7 +84,7 @@ export const SettingsView: React.FC = () => {
     }
   };
 
-  const { preference, setPreference, systemScheme } = useColorScheme();
+  const { preference, setPreference } = useColorScheme();
 
   // Keyword rule form & live tester
   const [newKw, setNewKw] = useState('');
