@@ -3,6 +3,7 @@ import {
   computeTimeline,
   createEmptyMonth,
   getMissingRecurringForMonth,
+  getRecurringDate,
   makeMonthKey,
 } from './financeEngine';
 
@@ -64,16 +65,23 @@ export function computeDailyBudget(
 ): DailyBudget {
   const days = Math.round((Date.parse(expected.data) - Date.parse(today)) / 86_400_000);
 
-  const lastMonth = timeline.orderedMonths.filter((m) => m.monthKey <= expected.monthKey).at(-1);
-  const saldo = lastMonth?.saldoFinale ?? state.settings.saldoInizialePrimoMese;
-  const bustaNonArrivata = state.months[expected.monthKey]?.bustaPaga ?? 0;
-
   const [year, month] = today.split('-').map(Number);
-  const currentMonth = state.months[makeMonthKey(year, month)] ?? createEmptyMonth(year, month);
-  const ricorrentiMancanti = getMissingRecurringForMonth(currentMonth, state.recurring).reduce(
-    (sum, r) => sum + r.importo,
-    0
-  );
+  const currentKey = makeMonthKey(year, month);
+  // Con una busta in ritardo contano anche i movimenti del mese in corso
+  const lastKey = expected.monthKey > currentKey ? expected.monthKey : currentKey;
+  const countedMonths = timeline.orderedMonths.filter((m) => m.monthKey <= lastKey);
+  const lastMonth = countedMonths.at(-1);
+  const saldo = lastMonth?.saldoFinale ?? state.settings.saldoInizialePrimoMese;
+  const bustaNonArrivata = countedMonths
+    .filter((m) => m.monthKey >= expected.monthKey)
+    .reduce((sum, m) => sum + m.bustaNelSaldo, 0);
+
+  const currentMonth = state.months[currentKey] ?? createEmptyMonth(year, month);
+  const restartDate = state.settings.ripartenza?.data ?? '';
+  // Quelle che cadono prima della ripartenza sono già comprese nel saldo inserito
+  const ricorrentiMancanti = getMissingRecurringForMonth(currentMonth, state.recurring)
+    .filter((r) => getRecurringDate(currentMonth, r) >= restartDate)
+    .reduce((sum, r) => sum + r.importo, 0);
   const debiti = timeline.unpaidDebtsTotal;
   const disponibile = saldo - bustaNonArrivata - debiti - ricorrentiMancanti;
 

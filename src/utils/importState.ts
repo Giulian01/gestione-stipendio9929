@@ -7,6 +7,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isListOfItems = (value: unknown): boolean =>
   Array.isArray(value) && value.every((item) => isRecord(item) && typeof item.id === 'string');
 
+const isBalanceRestart = (value: unknown): boolean =>
+  isRecord(value) &&
+  /^\d{4}-\d{2}-\d{2}$/.test(String(value.data)) &&
+  [value.saldo, value.bustaCompresa, value.paghettaCompresa].every((n) => typeof n === 'number') &&
+  Array.isArray(value.movimentiCompresi);
+
 /** Legge un backup JSON; un file incompleto viene rifiutato prima di toccare i dati attuali. */
 export function parseJsonBackup(jsonText: string): FinanceState {
   let parsed: unknown;
@@ -21,6 +27,7 @@ export function parseJsonBackup(jsonText: string): FinanceState {
     typeof parsed.settings.annoLavoro === 'number' &&
     typeof parsed.settings.saldoInizialePrimoMese === 'number' &&
     typeof parsed.settings.tassoAnnuoPercent === 'number' &&
+    (parsed.settings.ripartenza === undefined || isBalanceRestart(parsed.settings.ripartenza)) &&
     [parsed.categories, parsed.keywordRules, parsed.recurring, parsed.debts].every(isListOfItems) &&
     isRecord(parsed.months) &&
     Object.entries(parsed.months).every(
@@ -102,6 +109,7 @@ export function mergeExcelImport(current: FinanceState, imported: FinanceState):
       autoGeneraRicorrenti: current.settings.autoGeneraRicorrenti,
       giornoStipendio: current.settings.giornoStipendio,
       stipendioAtteso: current.settings.stipendioAtteso,
+      ripartenza: current.settings.ripartenza,
       saldoInizialePrimoMese: keepsFirstMonth
         ? current.settings.saldoInizialePrimoMese
         : imported.settings.saldoInizialePrimoMese,

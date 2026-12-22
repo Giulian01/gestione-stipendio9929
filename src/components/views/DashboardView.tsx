@@ -38,6 +38,7 @@ import {
   MONTH_NAMES_IT,
   MONTH_SHORT_IT,
 } from '../../utils/formatters';
+import { BalanceRestartCard } from '../BalanceRestartCard';
 import { DailyBudgetCard } from '../DailyBudgetCard';
 import { HomeHero } from '../HomeHero';
 import type { QuickAddEditTarget } from '../QuickAddModal';
@@ -172,6 +173,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <HomeHero onOpenMonth={(monthKey) => onNavigateTab('month', monthKey)} />
 
       <DailyBudgetCard />
+
+      <BalanceRestartCard />
 
       <RecentExpenses
         onEditExpense={onEditExpense}
