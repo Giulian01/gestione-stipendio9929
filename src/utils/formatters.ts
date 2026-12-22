@@ -47,6 +47,18 @@ export function formatCurrency(value: number): string {
   return currencyFormatter.format(safe);
 }
 
+const wholeCurrencyFormatter = new Intl.NumberFormat('it-IT', {
+  style: 'currency',
+  currency: 'EUR',
+  maximumFractionDigits: 0,
+  useGrouping: 'always' as unknown as boolean,
+});
+
+/** Importo senza centesimi, per le stime e le etichette dei grafici. */
+export function formatWholeCurrency(value: number): string {
+  return wholeCurrencyFormatter.format(Number.isFinite(value) ? value : 0);
+}
+
 export function formatNumber(value: number): string {
   const safe = Number.isFinite(value) ? value : 0;
   return numberFormatter.format(safe);

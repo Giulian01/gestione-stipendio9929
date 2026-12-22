@@ -3,9 +3,16 @@ import { useWidth } from '../../hooks/useWidth';
 import { Scrub } from './Scrub';
 
 const LABELS = 28;
+const CAPTIONS = 24;
 
 interface BarsProps {
-  items: { key: string; value: number; label?: string }[];
+  items: {
+    key: string;
+    value: number;
+    label?: string;
+    /** Importo scritto sopra la barra. */
+    caption?: string;
+  }[];
   height: number;
   label: string;
   describe: (index: number) => string;
@@ -13,6 +20,7 @@ interface BarsProps {
   onSelect: (index: number) => void;
   /** Valore di riferimento, disegnato come linea tratteggiata. */
   average?: number;
+  color?: string;
 }
 
 /** Barre senza griglia né legenda: si tocca quella che interessa. */
@@ -24,13 +32,15 @@ export const Bars: React.FC<BarsProps> = ({
   selected,
   onSelect,
   average,
+  color = 'var(--accent)',
 }) => {
   const { ref, width } = useWidth<HTMLDivElement>();
   const values = items.map((i) => i.value);
   const top = Math.max(...values, average ?? 0, 0);
   const bottom = Math.min(...values, average ?? 0, 0);
   const plot = height - LABELS;
-  const y = (v: number) => 2 + ((top - v) / (top - bottom || 1)) * (plot - 4);
+  const head = items.some((i) => i.caption) ? CAPTIONS : 2;
+  const y = (v: number) => head + ((top - v) / (top - bottom || 1)) * (plot - head - 2);
   const step = width / Math.max(1, items.length);
   const bar = Math.max(4, Math.min(34, step * 0.6));
 
@@ -49,11 +59,23 @@ export const Bars: React.FC<BarsProps> = ({
                   y={item.value >= 0 ? y(0) - size : y(0)}
                   width={bar}
                   height={size}
-                  fill="var(--accent)"
+                  fill={color}
                   rx={Math.min(bar / 2, 5)}
                   opacity={on ? 1 : 0.3}
                   className="transition-opacity"
                 />
+                {item.caption && (
+                  <text
+                    x={(i + 0.5) * step}
+                    y={y(Math.max(0, item.value)) - 7}
+                    textAnchor="middle"
+                    fontSize={14}
+                    fontWeight={selected === i ? 700 : 400}
+                    fill={selected === i ? 'var(--ink)' : 'var(--dim)'}
+                  >
+                    {item.caption}
+                  </text>
+                )}
                 {item.label && (
                   <text
                     x={(i + 0.5) * step}

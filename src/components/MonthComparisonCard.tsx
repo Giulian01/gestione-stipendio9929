@@ -18,6 +18,7 @@ import {
   type ComparisonTarget,
   type MonthMetric,
 } from '../utils/monthComparison';
+import { MonthPaceChart } from './MonthPaceChart';
 import { Bars } from './ui/Bars';
 import { categoryLook } from '../utils/categoryStyle';
 import { CategoryIcon } from './ui/CategoryIcon';
@@ -242,6 +243,13 @@ export const MonthComparisonCard: React.FC = () => {
         L’avanzo è entrate meno uscite del mese, senza il saldo riportato. Gli investimenti sono
         compresi nelle uscite.
       </Hint>
+
+      <MonthPaceChart
+        key={monthKey}
+        monthKey={monthKey}
+        referenceKeys={referenceKeys}
+        isAverage={validTarget === 'media' && referenceKeys.length > 1}
+      />
 
       <h3 className="mt-8 text-lg font-medium">{metricInfo.label} mese per mese</h3>
       {averageMonths.length > 0 && (
