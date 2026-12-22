@@ -1,4 +1,4 @@
-import type { DebtItem, Expense, FinanceState, MonthData } from '../types/finance';
+import type { DebtItem, Expense, FinanceState, GoalItem, MonthData } from '../types/finance';
 
 /** Quale versione vince quando lo stesso campo è stato modificato su entrambi i lati. */
 export type MergePreference = 'local' | 'remote';
@@ -110,18 +110,14 @@ class Merger {
     return order.map((key) => merged.get(key)!);
   }
 
-  /** Due pagamenti registrati su dispositivi diversi si sommano, invece di essere un conflitto. */
-  debt(base: DebtItem | undefined, local: DebtItem, remote: DebtItem): DebtItem {
-    const pagamenti =
-      local.pagamenti || remote.pagamenti
-        ? this.list(base?.pagamenti, local.pagamenti ?? [], remote.pagamenti ?? [])
-        : undefined;
-    const merged = this.object(
-      base && { ...base, pagamenti: undefined },
-      { ...local, pagamenti: undefined },
-      { ...remote, pagamenti: undefined }
-    );
-    return pagamenti ? { ...merged, pagamenti } : merged;
+  /** Pagamenti o versamenti registrati su dispositivi diversi si sommano, invece di essere un conflitto. */
+  withPayments<K extends string, T extends Entity & { [P in K]?: Entity[] }>(key: K) {
+    return (base: T | undefined, local: T, remote: T): T => {
+      const rest = (item: T): T => ({ ...item, [key]: undefined });
+      const merged = this.object(base && rest(base), rest(local), rest(remote));
+      if (!local[key] && !remote[key]) return merged;
+      return { ...merged, [key]: this.list(base?.[key], local[key] ?? [], remote[key] ?? []) };
+    };
   }
 
   month(base: MonthData | undefined, local: MonthData, remote: MonthData): MonthData {
@@ -179,8 +175,26 @@ export function mergeStates(
     ),
     months: m.months(base?.months, local.months, remote.months),
     recurring: m.list(base?.recurring, local.recurring, remote.recurring),
-    debts: m.list(base?.debts, local.debts, remote.debts, undefined, m.debt.bind(m)),
+    debts: m.list(
+      base?.debts,
+      local.debts,
+      remote.debts,
+      undefined,
+      m.withPayments<'pagamenti', DebtItem>('pagamenti')
+    ),
   };
+  // Se manca da un lato, quel dispositivo ha una versione dell'app che non conosce gli obiettivi
+  const goals =
+    local.goals && remote.goals
+      ? m.list(
+          base?.goals,
+          local.goals,
+          remote.goals,
+          undefined,
+          m.withPayments<'versamenti', GoalItem>('versamenti')
+        )
+      : (local.goals ?? remote.goals);
+  if (goals) state.goals = goals;
   return { state, conflicts: m.conflicts };
 }
 
@@ -200,7 +214,8 @@ export function hasNoFinancialData(state: FinanceState): boolean {
   return (
     Object.keys(withoutGenerated(state).months).length === 0 &&
     state.recurring.length === 0 &&
-    state.debts.length === 0
+    state.debts.length === 0 &&
+    !state.goals?.length
   );
 }
 

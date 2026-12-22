@@ -4,7 +4,10 @@ import { useFinance } from '../context/FinanceContext';
 import type { Expense, TipologiaSpesa } from '../types/finance';
 import { getCurrentMonthKey, getSelectableMonths, matchCategory, toLocalIsoDate } from '../utils/financeEngine';
 import { formatAmountInput, parseAmount } from '../utils/amount';
+import type { FrequentExpense } from '../utils/frequentExpenses';
 import { formatDayLabel, MONTH_NAMES_IT } from '../utils/formatters';
+import { BudgetHint } from './BudgetHint';
+import { FrequentExpenses } from './FrequentExpenses';
 import { CategoryIcon } from './ui/CategoryBadge';
 import { ModalDialog } from './ui/ModalDialog';
 
@@ -26,7 +29,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
   defaultMonthKey,
   editTarget,
 }) => {
-  const { state, addExpense, updateExpense, deleteExpense, addExtraIncome, ensureMonthOpen } = useFinance();
+  const { state, addExpense, addFrequentExpense, updateExpense, deleteExpense, addExtraIncome, ensureMonthOpen } = useFinance();
 
   const [mode, setMode] = useState<'uscita' | 'entrata'>('uscita');
   const [monthKey, setMonthKey] = useState(defaultMonthKey);
@@ -113,6 +116,26 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     } else if (catManuale === 'Investimenti') {
       setCatManuale('');
     }
+  };
+
+  const handleFrequent = (item: FrequentExpense) => {
+    if (item.importo === null) {
+      setDescrizione(item.descrizione);
+      setTipologia(item.tipologia);
+      setCatManuale(item.catManuale ?? '');
+      setIsInvestimento(false);
+      document.getElementById('qa-amount')?.focus();
+      return;
+    }
+    addFrequentExpense(monthKey, {
+      data: noDate ? null : data || null,
+      descrizione: item.descrizione,
+      importo: item.importo,
+      tipologia: item.tipologia,
+      catManuale: item.catManuale,
+      isInvestimento: false,
+    });
+    onClose();
   };
 
   const handleDelete = () => {
@@ -256,6 +279,8 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
           </datalist>
         </div>
 
+        {!editTarget && mode === 'uscita' && <FrequentExpenses onPick={handleFrequent} />}
+
         {mode === 'uscita' && (
           <fieldset>
             <legend className="mb-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -292,6 +317,12 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                 );
               })}
             </div>
+            <BudgetHint
+              categoryName={effectivePreviewCategory}
+              monthKey={monthKey}
+              importo={(isRefund ? -1 : 1) * Math.abs(parseAmount(importoStr) || 0)}
+              edited={editTarget?.expense}
+            />
           </fieldset>
         )}
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FinanceProvider } from './context/FinanceContext';
 import { Layout, type AppTab } from './components/Layout';
 import { QuickAddModal, type QuickAddEditTarget } from './components/QuickAddModal';
@@ -16,6 +16,13 @@ const AppContent: React.FC = () => {
   const [quickAddMonthKey, setQuickAddMonthKey] = useState<string>(getCurrentMonthKey);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<QuickAddEditTarget | null>(null);
+
+  // Scorciatoia "Nuova spesa" dell'icona dell'app
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has('nuova-spesa')) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    setQuickAddOpen(true);
+  }, []);
 
   const handleNavigateTab = (tab: AppTab, monthKey?: string) => {
     if (monthKey) {

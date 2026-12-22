@@ -21,6 +21,7 @@ import { formatAmountInput, parseAmount } from '../../utils/amount';
 import { formatCurrency, formatDateFull, formatMonthLabel, MONTH_NAMES_IT } from '../../utils/formatters';
 import { addMonths, FREQUENZE, monthlyEquivalent } from '../../utils/recurrence';
 import { residualDebt } from '../../utils/debts';
+import { GoalsSection } from '../GoalsSection';
 import { DeadlinesPanel } from '../DeadlinesPanel';
 import { DebtProgress } from '../DebtProgress';
 import { PayDebtModal } from '../PayDebtModal';
@@ -511,6 +512,8 @@ export const RecurringDebtsView: React.FC = () => {
           ))}
         </div>
       </section>
+
+      <GoalsSection />
 
       {/* Recurring Modal */}
       <ModalDialog

@@ -29,6 +29,11 @@ export function parseJsonBackup(jsonText: string): FinanceState {
     typeof parsed.settings.tassoAnnuoPercent === 'number' &&
     (parsed.settings.ripartenza === undefined || isBalanceRestart(parsed.settings.ripartenza)) &&
     [parsed.categories, parsed.keywordRules, parsed.recurring, parsed.debts].every(isListOfItems) &&
+    (parsed.goals === undefined ||
+      (isListOfItems(parsed.goals) &&
+        (parsed.goals as Record<string, unknown>[]).every(
+          (g) => typeof g.obiettivo === 'number' && isListOfItems(g.versamenti)
+        ))) &&
     isRecord(parsed.months) &&
     Object.entries(parsed.months).every(
       ([key, month]) =>
@@ -148,6 +153,7 @@ export function mergeExcelImport(current: FinanceState, imported: FinanceState):
       }),
       ...debts.unmatched,
     ],
+    ...(current.goals && { goals: current.goals }),
   };
 }
 

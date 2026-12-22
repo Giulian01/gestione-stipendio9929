@@ -119,6 +119,22 @@ export interface DebtItem {
   pagamenti?: DebtPayment[];
 }
 
+/** Denaro messo da parte per un obiettivo; negativo se è stato ripreso. */
+export interface GoalDeposit {
+  id: string;
+  data: string;
+  importo: number;
+}
+
+export interface GoalItem {
+  id: string;
+  nome: string;
+  obiettivo: number;
+  /** Mese entro cui raggiungerlo (YYYY-MM). */
+  scadenza?: string;
+  versamenti: GoalDeposit[];
+}
+
 export interface FinanceState {
   version: number;
   settings: AppSettings;
@@ -127,6 +143,8 @@ export interface FinanceState {
   months: Record<string, MonthData>;
   recurring: RecurringItem[];
   debts: DebtItem[];
+  /** Assente finché non si crea il primo obiettivo. */
+  goals?: GoalItem[];
 }
 
 export interface ComputedMonth {

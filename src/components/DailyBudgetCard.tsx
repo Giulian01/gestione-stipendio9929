@@ -146,6 +146,7 @@ const BudgetSummary: React.FC<{ expected: ExpectedSalary; onEdit: () => void }> 
     `Saldo ${formatCurrency(budget.saldo)}`,
     budget.bustaNonArrivata && `busta non arrivata ${formatCurrency(budget.bustaNonArrivata)}`,
     budget.debiti && `debiti ${formatCurrency(budget.debiti)}`,
+    budget.risparmi && `messi da parte ${formatCurrency(budget.risparmi)}`,
     budget.ricorrentiMancanti &&
       `ricorrenti da registrare ${formatCurrency(budget.ricorrentiMancanti)}`,
   ].filter(Boolean);

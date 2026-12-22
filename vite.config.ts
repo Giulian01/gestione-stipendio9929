@@ -22,6 +22,13 @@ export default defineConfig({
         scope: '/',
         start_url: '/',
         lang: 'it-IT',
+        shortcuts: [
+          {
+            name: 'Nuova spesa',
+            url: '/?nuova-spesa',
+            icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+          },
+        ],
         icons: [
           {
             src: '/icons/icon-192.png',

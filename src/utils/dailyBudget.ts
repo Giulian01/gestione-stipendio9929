@@ -6,12 +6,15 @@ import {
   getRecurringDate,
   makeMonthKey,
 } from './financeEngine';
+import { totalSetAside } from './goals';
 
 export const DEFAULT_PAYDAY = 24;
 
 export interface DailyBudget {
   saldo: number;
   debiti: number;
+  /** Già messo da parte per gli obiettivi di risparmio. */
+  risparmi: number;
   /** Ricorrenti attive del mese di calendario non ancora registrate. */
   ricorrentiMancanti: number;
   /** Busta paga attesa già scritta nel mese, ma non ancora arrivata: non è spendibile. */
@@ -83,11 +86,13 @@ export function computeDailyBudget(
     .filter((r) => getRecurringDate(currentMonth, r) >= restartDate)
     .reduce((sum, r) => sum + r.importo, 0);
   const debiti = timeline.unpaidDebtsTotal;
-  const disponibile = saldo - bustaNonArrivata - debiti - ricorrentiMancanti;
+  const risparmi = totalSetAside(state.goals);
+  const disponibile = saldo - bustaNonArrivata - debiti - risparmi - ricorrentiMancanti;
 
   return {
     saldo,
     debiti,
+    risparmi,
     ricorrentiMancanti,
     bustaNonArrivata,
     disponibile,

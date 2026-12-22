@@ -8,6 +8,8 @@ import type {
   Expense,
   ExtraIncome,
   FinanceState,
+  GoalDeposit,
+  GoalItem,
   KeywordRule,
   KeywordSuggestion,
   MonthData,
@@ -88,11 +90,15 @@ interface FinanceContextValue {
   addExtraIncome: (monthKey: string, income: Omit<ExtraIncome, 'id'>) => void;
   deleteExtraIncome: (monthKey: string, incomeId: string) => void;
   addExpense: (monthKey: string, expense: Omit<Expense, 'id'>) => void;
+  /** Come addExpense, ma apre il mese e si può annullare. */
+  addFrequentExpense: (monthKey: string, expense: Omit<Expense, 'id'>) => void;
   updateExpense: (monthKey: string, expenseId: string, patch: Partial<Expense>) => void;
   deleteExpense: (monthKey: string, expenseId: string) => void;
   generateRecurringInMonth: (monthKey: string) => number;
   addCategory: (cat: Omit<CategoryDef, 'id'>) => void;
   updateCategory: (id: string, patch: Partial<CategoryDef>) => void;
+  /** Budget mensili per id di categoria; 0 toglie il limite. */
+  setCategoryBudgets: (budgets: Record<string, number>) => void;
   deleteCategory: (id: string) => void;
   addKeywordRule: (keyword: string, categoria: string) => void;
   deleteKeywordRule: (id: string) => void;
@@ -105,6 +111,12 @@ interface FinanceContextValue {
   /** Registra un pagamento, anche parziale, di un debito. */
   payDebt: (debtId: string, payment: PaymentInput) => void;
   deleteDebtPayment: (debtId: string, paymentId: string) => void;
+  addGoal: (goal: Omit<GoalItem, 'id' | 'versamenti'>) => void;
+  updateGoal: (id: string, patch: Partial<Omit<GoalItem, 'id' | 'versamenti'>>) => void;
+  deleteGoal: (id: string) => void;
+  /** Mette da parte del denaro, o lo riprende se l'importo è negativo. */
+  addGoalDeposit: (goalId: string, deposit: Omit<GoalDeposit, 'id'>) => void;
+  deleteGoalDeposit: (goalId: string, depositId: string) => void;
   /** Sostituisce i dati dopo averne salvata una copia; false se la copia non riesce. */
   replaceState: (newState: FinanceState, reason: string) => boolean;
   resetToInitialSeed: () => boolean;
@@ -157,10 +169,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setState((prev) => openMonth(prev, monthKey));
   }, []);
 
-  /** Elimina subito, lasciando all'utente qualche secondo per annullare. */
-  const deleteWithUndo = useCallback(
-    (label: string, remove: StateUpdate, restore: StateUpdate) => {
-      setState(remove);
+  /** Applica subito una modifica, lasciando all'utente qualche secondo per annullarla. */
+  const applyWithUndo = useCallback(
+    (label: string, change: StateUpdate, restore: StateUpdate) => {
+      setState(change);
       setPendingUndo({ label, restore });
     },
     []
@@ -221,13 +233,13 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (index < 0) return;
       const update = (change: (items: ExtraIncome[]) => ExtraIncome[]): StateUpdate =>
         updateMonth(monthKey, (m) => ({ ...m, altreEntrate: change(m.altreEntrate) }));
-      deleteWithUndo(
+      applyWithUndo(
         `Entrata "${list[index].descrizione}" eliminata`,
         update((items) => withoutId(items, incomeId)),
         update((items) => insertAt(items, list[index], index))
       );
     },
-    [deleteWithUndo]
+    [applyWithUndo]
   );
 
   const maybePromptKeyword = useCallback(
@@ -248,31 +260,43 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     []
   );
 
+  const insertExpense = useCallback(
+    (monthKey: string, expense: Omit<Expense, 'id'>): { apply: StateUpdate; id: string } => {
+      const nextExpense: Expense = {
+        ...expense,
+        descrizione: expense.descrizione ? normalizeTypo(expense.descrizione) : '',
+        id: `exp-${monthKey}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      };
+      return {
+        id: nextExpense.id,
+        apply: updateMonth(monthKey, (m) => ({ ...m, uscite: [...m.uscite, nextExpense] })),
+      };
+    },
+    []
+  );
+
   const addExpense = useCallback(
     (monthKey: string, expense: Omit<Expense, 'id'>) => {
-      const cleanedDesc = expense.descrizione ? normalizeTypo(expense.descrizione) : '';
-      setState((prev) => {
-        const [y, m] = monthKey.split('-').map(Number);
-        const current = prev.months[monthKey] ?? createEmptyMonth(y, m);
-        const nextExpense: Expense = {
-          ...expense,
-          descrizione: cleanedDesc,
-          id: `exp-${monthKey}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        };
-        maybePromptKeyword(cleanedDesc, nextExpense.catManuale, prev.keywordRules);
-        return {
-          ...prev,
-          months: {
-            ...prev.months,
-            [monthKey]: {
-              ...current,
-              uscite: [...current.uscite, nextExpense],
-            },
-          },
-        };
-      });
+      setState(insertExpense(monthKey, expense).apply);
+      maybePromptKeyword(
+        normalizeTypo(expense.descrizione),
+        expense.catManuale,
+        stateRef.current.keywordRules
+      );
     },
-    [maybePromptKeyword]
+    [insertExpense, maybePromptKeyword]
+  );
+
+  const addFrequentExpense = useCallback(
+    (monthKey: string, expense: Omit<Expense, 'id'>) => {
+      const { apply, id } = insertExpense(monthKey, expense);
+      applyWithUndo(
+        `${expense.descrizione} ${formatCurrency(expense.importo)} aggiunta`,
+        (prev) => apply(openMonth(prev, monthKey)),
+        updateMonth(monthKey, (m) => ({ ...m, uscite: withoutId(m.uscite, id) }))
+      );
+    },
+    [applyWithUndo, insertExpense]
   );
 
   const updateExpense = useCallback(
@@ -329,13 +353,13 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (index < 0) return;
       const update = (change: (items: Expense[]) => Expense[]): StateUpdate =>
         updateMonth(monthKey, (m) => ({ ...m, uscite: change(m.uscite) }));
-      deleteWithUndo(
+      applyWithUndo(
         `"${list[index].descrizione || 'Senza descrizione'}" eliminata`,
         update((items) => withoutId(items, expenseId)),
         update((items) => insertAt(items, list[index], index))
       );
     },
-    [deleteWithUndo]
+    [applyWithUndo]
   );
 
   const generateRecurringInMonth = useCallback((monthKey: string) => {
@@ -422,13 +446,22 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
   }, []);
 
+  const setCategoryBudgets = useCallback((budgets: Record<string, number>) => {
+    setState((prev) => ({
+      ...prev,
+      categories: prev.categories.map((c) =>
+        c.id in budgets ? { ...c, budgetMensile: budgets[c.id] || undefined } : c
+      ),
+    }));
+  }, []);
+
   const deleteCategory = useCallback(
     (id: string) => {
       const { categories, keywordRules } = stateRef.current;
       const index = categories.findIndex((c) => c.id === id);
       const target = categories[index];
       if (!target || target.nome === 'Altro' || target.nome === 'Investimenti') return;
-      deleteWithUndo(
+      applyWithUndo(
         `Categoria "${target.nome}" eliminata`,
         (prev) => ({
           ...prev,
@@ -445,7 +478,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         })
       );
     },
-    [deleteWithUndo]
+    [applyWithUndo]
   );
 
   const addKeywordRule = useCallback((keyword: string, categoria: string) => {
@@ -468,13 +501,13 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const list = stateRef.current.keywordRules;
       const index = list.findIndex((item) => item.id === id);
       if (index < 0) return;
-      deleteWithUndo(
+      applyWithUndo(
         `Regola "${list[index].keyword}" eliminata`,
         (prev) => ({ ...prev, keywordRules: withoutId(prev.keywordRules, id) }),
         (prev) => ({ ...prev, keywordRules: insertAt(prev.keywordRules, list[index], index) })
       );
     },
-    [deleteWithUndo]
+    [applyWithUndo]
   );
 
   const addRecurring = useCallback((item: Omit<RecurringItem, 'id'>) => {
@@ -515,13 +548,13 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const list = stateRef.current.recurring;
       const index = list.findIndex((item) => item.id === id);
       if (index < 0) return;
-      deleteWithUndo(
+      applyWithUndo(
         `Ricorrente "${list[index].descrizione}" eliminata`,
         (prev) => ({ ...prev, recurring: withoutId(prev.recurring, id) }),
         (prev) => ({ ...prev, recurring: insertAt(prev.recurring, list[index], index) })
       );
     },
-    [deleteWithUndo]
+    [applyWithUndo]
   );
 
   const addDebt = useCallback((item: Omit<DebtItem, 'id'>) => {
@@ -549,13 +582,13 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const list = stateRef.current.debts;
       const index = list.findIndex((item) => item.id === id);
       if (index < 0) return;
-      deleteWithUndo(
+      applyWithUndo(
         `Debito "${list[index].voce}" eliminato`,
         (prev) => ({ ...prev, debts: withoutId(prev.debts, id) }),
         (prev) => ({ ...prev, debts: insertAt(prev.debts, list[index], index) })
       );
     },
-    [deleteWithUndo]
+    [applyWithUndo]
   );
 
   const payDebt = useCallback((debtId: string, payment: PaymentInput) => {
@@ -572,7 +605,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (!debt || !payment) return;
       const uscite = (payment.expense && months[payment.expense.monthKey]?.uscite) ?? [];
       const expenseIndex = uscite.findIndex((u) => u.id === payment.expense?.id);
-      deleteWithUndo(
+      applyWithUndo(
         `Pagamento di ${formatCurrency(payment.importo)} eliminato`,
         (prev) => removePayment(prev, debtId, paymentId),
         (prev) => {
@@ -592,7 +625,74 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
       );
     },
-    [deleteWithUndo]
+    [applyWithUndo]
+  );
+
+  const updateGoals = useCallback((change: (goals: GoalItem[]) => GoalItem[]) => {
+    setState((prev) => ({ ...prev, goals: change(prev.goals ?? []) }));
+  }, []);
+
+  const addGoal = useCallback(
+    (goal: Omit<GoalItem, 'id' | 'versamenti'>) => {
+      const id = `goal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      updateGoals((goals) => [...goals, { ...goal, id, versamenti: [] }]);
+    },
+    [updateGoals]
+  );
+
+  const updateGoal = useCallback(
+    (id: string, patch: Partial<Omit<GoalItem, 'id' | 'versamenti'>>) => {
+      updateGoals((goals) => goals.map((g) => (g.id === id ? { ...g, ...patch } : g)));
+    },
+    [updateGoals]
+  );
+
+  const deleteGoal = useCallback(
+    (id: string) => {
+      const list = stateRef.current.goals ?? [];
+      const index = list.findIndex((g) => g.id === id);
+      if (index < 0) return;
+      applyWithUndo(
+        `Obiettivo "${list[index].nome}" eliminato`,
+        (prev) => ({ ...prev, goals: withoutId(prev.goals ?? [], id) }),
+        (prev) => ({ ...prev, goals: insertAt(prev.goals ?? [], list[index], index) })
+      );
+    },
+    [applyWithUndo]
+  );
+
+  const addGoalDeposit = useCallback(
+    (goalId: string, deposit: Omit<GoalDeposit, 'id'>) => {
+      const id = `vers-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      updateGoals((goals) =>
+        goals.map((g) =>
+          g.id === goalId ? { ...g, versamenti: [...g.versamenti, { ...deposit, id }] } : g
+        )
+      );
+    },
+    [updateGoals]
+  );
+
+  const deleteGoalDeposit = useCallback(
+    (goalId: string, depositId: string) => {
+      const list = stateRef.current.goals?.find((g) => g.id === goalId)?.versamenti ?? [];
+      const index = list.findIndex((v) => v.id === depositId);
+      if (index < 0) return;
+      const update =
+        (change: (items: GoalDeposit[]) => GoalDeposit[]): StateUpdate =>
+        (prev) => ({
+          ...prev,
+          goals: prev.goals?.map((g) =>
+            g.id === goalId ? { ...g, versamenti: change(g.versamenti) } : g
+          ),
+        });
+      applyWithUndo(
+        `Movimento di ${formatCurrency(list[index].importo)} eliminato`,
+        update((items) => withoutId(items, depositId)),
+        update((items) => insertAt(items, list[index], index))
+      );
+    },
+    [applyWithUndo]
   );
 
   // Dopo una sostituzione dei dati l'ultima eliminazione non è più annullabile
@@ -626,11 +726,13 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       addExtraIncome,
       deleteExtraIncome,
       addExpense,
+      addFrequentExpense,
       updateExpense,
       deleteExpense,
       generateRecurringInMonth,
       addCategory,
       updateCategory,
+      setCategoryBudgets,
       deleteCategory,
       addKeywordRule,
       deleteKeywordRule,
@@ -642,6 +744,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       deleteDebt,
       payDebt,
       deleteDebtPayment,
+      addGoal,
+      updateGoal,
+      deleteGoal,
+      addGoalDeposit,
+      deleteGoalDeposit,
       replaceState,
       resetToInitialSeed,
       driveSync,
@@ -661,11 +768,13 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       addExtraIncome,
       deleteExtraIncome,
       addExpense,
+      addFrequentExpense,
       updateExpense,
       deleteExpense,
       generateRecurringInMonth,
       addCategory,
       updateCategory,
+      setCategoryBudgets,
       deleteCategory,
       addKeywordRule,
       deleteKeywordRule,
@@ -677,6 +786,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       deleteDebt,
       payDebt,
       deleteDebtPayment,
+      addGoal,
+      updateGoal,
+      deleteGoal,
+      addGoalDeposit,
+      deleteGoalDeposit,
       replaceState,
       resetToInitialSeed,
       driveSync,
