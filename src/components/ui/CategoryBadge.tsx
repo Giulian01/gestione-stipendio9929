@@ -65,21 +65,21 @@ export const CategoryBadge: React.FC<{
 export const TipologiaBadge: React.FC<{ tipologia: TipologiaSpesa }> = ({ tipologia }) => {
   if (tipologia === 'SI') {
     return (
-      <span className="inline-flex items-center rounded-md bg-violet-500/15 px-2 py-0.5 text-[11px] font-semibold text-violet-600 dark:text-violet-300">
-        SI · Ricorrente
+      <span className="inline-flex shrink-0 items-center rounded-md bg-violet-500/15 px-2 py-0.5 text-[11px] font-semibold text-violet-700 dark:text-violet-300">
+        Fissa
       </span>
     );
   }
   if (tipologia === 'X') {
     return (
-      <span className="inline-flex items-center rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-        X · Imprevisto
+      <span className="inline-flex shrink-0 items-center rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+        Imprevisto
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center rounded-md bg-slate-500/15 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-      ORDINARIA
+    <span className="inline-flex shrink-0 items-center rounded-md bg-slate-500/15 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+      Ordinaria
     </span>
   );
 };

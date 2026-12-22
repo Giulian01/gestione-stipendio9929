@@ -266,7 +266,7 @@ export const MonthComparisonCard: React.FC = () => {
             onClick={() => setMetric(m.id)}
             className={`rounded-xl border p-3 text-left ${
               metric === m.id
-                ? 'border-emerald-500 bg-emerald-500/10'
+                ? 'border-brand-500 bg-brand-500/10'
                 : 'border-slate-200 bg-slate-50 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-800/50 dark:hover:border-slate-600'
             }`}
           >

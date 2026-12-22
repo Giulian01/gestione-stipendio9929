@@ -168,7 +168,7 @@ const RestartForm: React.FC<{ onSave: (next: FinanceState) => void }> = ({ onSav
         <button
           type="submit"
           disabled={!next}
-          className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+          className="rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-500 disabled:opacity-50"
         >
           Riparti da qui
         </button>

@@ -1,0 +1,72 @@
+import React, { useRef, useState } from 'react';
+import { Edit2, Trash2 } from 'lucide-react';
+
+const TRIGGER_PX = 90;
+const START_PX = 10;
+
+/** Con il dito: a destra modifica, a sinistra elimina. Il resto della riga funziona come sempre. */
+export const SwipeRow: React.FC<{
+  onEdit: () => void;
+  onDelete: () => void;
+  children: React.ReactNode;
+}> = ({ onEdit, onDelete, children }) => {
+  const [offset, setOffset] = useState(0);
+  const start = useRef<{ id: number; x: number } | null>(null);
+  const moved = useRef(false);
+
+  const reset = () => {
+    start.current = null;
+    setOffset(0);
+  };
+
+  return (
+    <div className="relative overflow-hidden rounded-xl">
+      {offset !== 0 && (
+        <div
+          aria-hidden="true"
+          className={`absolute inset-0 flex items-center gap-2 px-4 text-sm font-semibold text-white transition-opacity ${
+            offset > 0 ? 'bg-indigo-600' : 'flex-row-reverse bg-rose-600'
+          } ${Math.abs(offset) >= TRIGGER_PX ? '' : 'opacity-60'}`}
+        >
+          {offset > 0 ? <Edit2 className="h-5 w-5" /> : <Trash2 className="h-5 w-5" />}
+          {offset > 0 ? 'Modifica' : 'Elimina'}
+        </div>
+      )}
+      <div
+        className={`relative touch-pan-y bg-white dark:bg-slate-900 ${
+          offset === 0 ? 'transition-transform duration-200' : ''
+        }`}
+        style={offset === 0 ? undefined : { transform: `translateX(${offset}px)` }}
+        onPointerDown={(e) => {
+          moved.current = false;
+          if (e.pointerType === 'mouse' || !e.isPrimary) return;
+          start.current = { id: e.pointerId, x: e.clientX };
+        }}
+        onPointerMove={(e) => {
+          if (start.current?.id !== e.pointerId) return;
+          const dx = e.clientX - start.current.x;
+          if (!moved.current && Math.abs(dx) < START_PX) return;
+          moved.current = true;
+          setOffset(dx);
+        }}
+        onPointerUp={(e) => {
+          if (start.current?.id !== e.pointerId) return;
+          const dx = e.clientX - start.current.x;
+          reset();
+          if (dx >= TRIGGER_PX) onEdit();
+          else if (dx <= -TRIGGER_PX) onDelete();
+        }}
+        onPointerCancel={reset}
+        onClickCapture={(e) => {
+          // Il tocco che chiude lo scorrimento non deve anche aprire la modifica
+          if (!moved.current) return;
+          moved.current = false;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+};

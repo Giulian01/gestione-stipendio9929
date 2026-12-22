@@ -113,7 +113,7 @@ const PayDebtForm: React.FC<{ debt: DebtItem; onClose: () => void }> = ({ debt, 
               className={FIELD_CLASS}
             >
               <option value="ORDINARIA">Ordinaria</option>
-              <option value="X">X · Imprevisto</option>
+              <option value="X">Imprevisto</option>
             </select>
           </label>
         </div>
@@ -130,7 +130,7 @@ const PayDebtForm: React.FC<{ debt: DebtItem; onClose: () => void }> = ({ debt, 
         <button
           type="submit"
           disabled={!valid}
-          className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+          className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500 disabled:opacity-50"
         >
           Conferma pagamento
         </button>
