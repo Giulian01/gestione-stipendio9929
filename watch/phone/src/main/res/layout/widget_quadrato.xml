@@ -1,0 +1,53 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/sfondo_giallo"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <ImageView
+        android:id="@+id/icona"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_gallina" />
+
+    <TextView
+        android:id="@+id/frase"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginVertical="2dp"
+        android:gravity="center_vertical"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="11sp"
+        android:autoSizeMaxTextSize="22sp"
+        android:autoSizeStepGranularity="1sp"
+        android:fontFamily="@font/host_grotesk_bold"
+        android:textColor="@color/inchiostro"
+        android:textSize="18sp"
+        android:text="@string/esempio_frase" />
+
+    <TextView
+        android:id="@+id/spesa"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:fontFamily="@font/host_grotesk"
+        android:textColor="@color/inchiostro"
+        android:textSize="12sp"
+        android:text="@string/esempio_spesa" />
+
+    <TextView
+        android:id="@+id/avviso"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        android:paddingVertical="4dp"
+        android:maxLines="2"
+        android:fontFamily="@font/host_grotesk_bold"
+        android:textColor="@color/inchiostro"
+        android:textSize="12sp" />
+</LinearLayout>

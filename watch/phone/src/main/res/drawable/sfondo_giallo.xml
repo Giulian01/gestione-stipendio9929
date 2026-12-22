@@ -1,0 +1,4 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#ffd43b" />
+    <corners android:radius="@dimen/angolo_widget" />
+</shape>

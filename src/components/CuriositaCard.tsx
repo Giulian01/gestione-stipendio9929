@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Bird,
   Cheese,
@@ -18,11 +18,11 @@ import {
 } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import {
-  SALTATA,
+  coloreCuriosita,
   scegliCuriosita,
   tutteLeCuriosita,
   type CuriositaIcon,
-  type Viste,
+  type Posto,
 } from '../utils/curiosita';
 import { toLocalIsoDate } from '../utils/financeEngine';
 import { formatCurrency } from '../utils/formatters';
@@ -42,71 +42,65 @@ const ICONS: Record<CuriositaIcon, LucideIcon> = {
   pasta: Wheat,
   erba: Clover,
 };
-const COLORS = ['#ffd43b', '#6ee7b7', '#7dd3fc', '#fdba74', '#fda4af'];
 
 // Come i colori, resta su questo dispositivo
-const STORAGE_KEY = 'curiosita';
-const MAX_VISTE = 150;
+const STORAGE_KEY = 'curiosita-oggi';
 
+/** Vale per un giorno solo: domani la curiosità è di nuovo la stessa su tutti i dispositivi. */
 interface Memoria {
-  viste: Viste;
-  /** Giorno in cui è stata chiusa, per ogni punto dell'app. */
-  chiuse: Record<string, string>;
+  giorno: string;
+  /** Quante volte è stata chiesta un'altra curiosità, per ogni punto dell'app. */
+  saltate: Partial<Record<Posto, number>>;
+  chiuse: Partial<Record<Posto, boolean>>;
 }
 
-function leggi(): Memoria {
+function leggi(today: string): Memoria {
+  const vuota = { giorno: today, saltate: {}, chiuse: {} };
   try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<Memoria> | null;
-    return { viste: parsed?.viste ?? {}, chiuse: parsed?.chiuse ?? {} };
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Memoria | null;
+    return parsed?.giorno === today ? { ...vuota, ...parsed } : vuota;
   } catch {
-    return { viste: {}, chiuse: {} };
+    return vuota;
   }
 }
 
-function aggiorna(change: (m: Memoria) => Memoria): Memoria {
-  const next = change(leggi());
-  next.viste = Object.fromEntries(Object.entries(next.viste).slice(-MAX_VISTE));
+function salva(memoria: Memoria): Memoria {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(memoria));
   } catch {
-    // Senza memoria disponibile può ripetersi
+    // Senza memoria disponibile vale finché l'app resta aperta
   }
-  return next;
+  return memoria;
 }
 
 /** Un paragone scherzoso con le spese vere di quei mesi. Ne arriva uno nuovo al giorno. */
-export const CuriositaCard: React.FC<{ posto: 'home' | 'mese'; monthKeys: string[] }> = ({
+export const CuriositaCard: React.FC<{ posto: Posto; monthKeys: string[] }> = ({
   posto,
   monthKeys,
 }) => {
   const { state } = useFinance();
   const today = toLocalIsoDate(new Date());
-  const [memoria, setMemoria] = useState(leggi);
+  const [salvata, setMemoria] = useState(() => leggi(today));
+  // A mezzanotte, con l'app aperta, si riparte
+  const memoria = salvata.giorno === today ? salvata : leggi(today);
   const mesi = monthKeys.join();
   const pool = useMemo(() => tutteLeCuriosita(state, mesi.split(','), today), [state, mesi, today]);
-  const chiusa = memoria.chiuse[posto] === today;
-  const scelta = chiusa ? null : scegliCuriosita(pool, memoria.viste, today, posto);
-  const id = scelta?.id;
-
-  useEffect(() => {
-    if (id) aggiorna((m) => ({ ...m, viste: { ...m.viste, [id]: today } }));
-  }, [id, today]);
+  const saltate = memoria.saltate[posto] ?? 0;
+  const scelta = memoria.chiuse[posto] ? null : scegliCuriosita(pool, today, posto, saltate);
 
   if (!scelta) return null;
   const Icon = ICONS[scelta.icon];
-  const color =
-    COLORS[[...scelta.id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % COLORS.length];
 
   return (
     <aside
       aria-label="Curiosità sulle tue spese"
       className="relative mb-4 rounded-[1.25rem] p-5 text-[#141515] lg:p-6"
-      style={{ backgroundColor: color }}
+      style={{ backgroundColor: coloreCuriosita(scelta.id) }}
     >
       <button
         type="button"
         onClick={() =>
-          setMemoria(aggiorna((m) => ({ ...m, chiuse: { ...m.chiuse, [posto]: today } })))
+          setMemoria(salva({ ...memoria, chiuse: { ...memoria.chiuse, [posto]: true } }))
         }
         aria-label="Chiudi la curiosità, domani ne arriva un'altra"
         className="absolute top-1.5 right-1.5 grid h-11 w-11 place-items-center rounded-full hover:bg-black/10"
@@ -128,7 +122,9 @@ export const CuriositaCard: React.FC<{ posto: 'home' | 'mese'; monthKeys: string
           <button
             type="button"
             onClick={() =>
-              setMemoria(aggiorna((m) => ({ ...m, viste: { ...m.viste, [scelta.id]: SALTATA } })))
+              setMemoria(
+                salva({ ...memoria, saltate: { ...memoria.saltate, [posto]: saltate + 1 } }),
+              )
             }
             className="min-h-11 font-bold underline underline-offset-4"
           >

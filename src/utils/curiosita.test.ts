@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Expense, FinanceState } from '../types/finance';
 import { createEmptyMonth } from './financeEngine';
-import { nomeMeseConA, SALTATA, scegliCuriosita, tutteLeCuriosita, type Viste } from './curiosita';
+import { nomeMeseConA, scegliCuriosita, tutteLeCuriosita } from './curiosita';
 
 const TODAY = '2027-03-20';
 
@@ -79,26 +79,29 @@ describe('tutteLeCuriosita', () => {
 describe('scegliCuriosita', () => {
   const pool = tutte([spesa('Rifornimento', 60, 'Benzina'), spesa('Mercato', 45, 'Alimentari')]);
 
-  it('resta la stessa per tutto il giorno', () => {
-    const prima = scegliCuriosita(pool, {}, TODAY, 'home')!;
-    expect(scegliCuriosita(pool, { [prima.id]: TODAY }, TODAY, 'home')).toBe(prima);
+  const giorno = (n: number) => new Date(Date.parse(TODAY) + n * 86_400_000).toISOString().slice(0, 10);
+
+  it("non dipende dall'ordine delle spese né dal dispositivo", () => {
+    const prima = scegliCuriosita(pool, TODAY, 'home')!;
+    expect(scegliCuriosita([...pool].reverse(), TODAY, 'home')).toEqual(prima);
   });
 
-  it('non si ripete finché ce ne sono di nuove, e non parla sempre della stessa cosa', () => {
-    const viste: Viste = {};
-    const cose: string[] = [];
-    for (let i = 0; i < pool.length; i++) {
-      const c = scegliCuriosita(pool, viste, TODAY, 'home')!;
-      expect(viste[c.id]).toBeUndefined();
-      viste[c.id] = SALTATA;
-      cose.push(c.cosa);
-    }
-    expect(new Set(cose.slice(0, 6)).size).toBe(6);
-    expect(scegliCuriosita(pool, viste, TODAY, 'home')).not.toBeNull();
+  it('nei giorni seguenti cambia sempre cosa e non si ripete finché ce ne sono di nuove', () => {
+    const cose = new Set(pool.map((c) => c.cosa)).size;
+    const scelte = Array.from({ length: cose * 2 }, (_, i) => scegliCuriosita(pool, giorno(i), 'home')!);
+    expect(new Set(scelte.slice(0, cose).map((c) => c.cosa)).size).toBe(cose);
+    for (let i = 1; i < scelte.length; i++) expect(scelte[i].cosa).not.toBe(scelte[i - 1].cosa);
+  });
+
+  it("chiedendone un'altra ne arriva una diversa", () => {
+    const prima = scegliCuriosita(pool, TODAY, 'home')!;
+    const seconda = scegliCuriosita(pool, TODAY, 'home', 1)!;
+    const terza = scegliCuriosita(pool, TODAY, 'home', 2)!;
+    expect(new Set([prima.cosa, seconda.cosa, terza.cosa]).size).toBe(3);
   });
 
   it('senza spese non dice nulla', () => {
-    expect(scegliCuriosita([], {}, TODAY, 'home')).toBeNull();
+    expect(scegliCuriosita([], TODAY, 'home')).toBeNull();
   });
 });
 

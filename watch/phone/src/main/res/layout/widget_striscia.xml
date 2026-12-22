@@ -1,0 +1,62 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/sfondo_giallo"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="10dp">
+
+    <ImageView
+        android:id="@+id/icona"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="12dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_gallina" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/spesa"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:fontFamily="@font/host_grotesk"
+            android:textColor="@color/inchiostro"
+            android:textSize="12sp"
+            android:text="@string/esempio_spesa" />
+
+        <TextView
+            android:id="@+id/avviso"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:fontFamily="@font/host_grotesk_bold"
+            android:textColor="@color/inchiostro"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/frase"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="11sp"
+            android:autoSizeMaxTextSize="24sp"
+            android:autoSizeStepGranularity="1sp"
+            android:fontFamily="@font/host_grotesk_bold"
+            android:textColor="@color/inchiostro"
+            android:textSize="16sp"
+            android:text="@string/esempio_frase" />
+    </LinearLayout>
+</LinearLayout>
