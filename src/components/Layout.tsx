@@ -5,7 +5,7 @@ import {
   Cloud,
   CloudOff,
   Download,
-  LayoutDashboard,
+  House,
   Moon,
   Plus,
   RefreshCw,
@@ -40,11 +40,11 @@ const NAV_ITEMS: Array<{
   shortLabel: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard },
-  { id: 'month', label: 'Movimenti Mese', shortLabel: 'Mese', icon: CalendarDays },
+  { id: 'dashboard', label: 'Home', shortLabel: 'Home', icon: House },
+  { id: 'month', label: 'Movimenti del mese', shortLabel: 'Mese', icon: CalendarDays },
   { id: 'analysis', label: 'Analisi', shortLabel: 'Analisi', icon: BarChart3 },
-  { id: 'recurring', label: 'Ricorrenti & Debiti', shortLabel: 'Fissi/Deb.', icon: Repeat },
-  { id: 'settings', label: 'Impostazioni & Dati', shortLabel: 'Dati', icon: Settings },
+  { id: 'recurring', label: 'Spese fisse e debiti', shortLabel: 'Fisse', icon: Repeat },
+  { id: 'settings', label: 'Impostazioni', shortLabel: 'Opzioni', icon: Settings },
 ];
 
 export const Layout: React.FC<LayoutProps> = ({
@@ -102,12 +102,14 @@ export const Layout: React.FC<LayoutProps> = ({
     ? currentSaldo - timeline.unpaidDebtsTotal
     : currentSaldo;
 
+  const activeItem = NAV_ITEMS.find((n) => n.id === activeTab);
+
   return (
     <div className="min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       {/* Desktop Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white/95 px-4 py-5 backdrop-blur md:flex dark:border-slate-800 dark:bg-slate-900/95">
         <div className="flex items-center gap-3 px-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm">
             <Wallet className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
@@ -129,7 +131,7 @@ export const Layout: React.FC<LayoutProps> = ({
                 onClick={() => onSelectTab(item.id)}
                 className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
                   active
-                    ? 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                    ? 'bg-brand-500/12 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
                 }`}
               >
@@ -143,7 +145,7 @@ export const Layout: React.FC<LayoutProps> = ({
         <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
           <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-800/70">
             <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              {state.settings.mostraLiquiditaNetta ? 'Liquidità Reale Netta' : 'Saldo Finale'}
+              {state.settings.mostraLiquiditaNetta ? 'Saldo senza i debiti' : 'Saldo'}
             </p>
             <p className="mt-0.5 text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
               {formatCurrency(displayLiquidity)}
@@ -156,7 +158,7 @@ export const Layout: React.FC<LayoutProps> = ({
               e.stopPropagation();
               onOpenQuickAdd();
             }}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-500"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Nuovo movimento
@@ -169,23 +171,27 @@ export const Layout: React.FC<LayoutProps> = ({
         <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/85 px-4 py-3 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/85 sm:px-6">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 md:hidden">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white">
                 <Wallet className="h-4 w-4" aria-hidden="true" />
               </div>
               <div>
-                <p className="text-sm font-bold leading-none">Gestione Stipendio</p>
-                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  {state.settings.mostraLiquiditaNetta ? 'Netto' : 'Saldo'}:{' '}
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                    {formatCurrency(displayLiquidity)}
-                  </span>
+                <p className="text-base font-bold leading-tight">
+                  {activeTab === 'dashboard' ? 'Gestione Stipendio' : activeItem?.label}
                 </p>
+                {activeTab !== 'dashboard' && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {state.settings.mostraLiquiditaNetta ? 'Senza debiti' : 'Saldo'}:{' '}
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                      {formatCurrency(displayLiquidity)}
+                    </span>
+                  </p>
+                )}
               </div>
             </div>
 
             <div className="hidden md:block">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                {NAV_ITEMS.find((n) => n.id === activeTab)?.label}
+                {activeItem?.label}
               </p>
             </div>
 
@@ -335,7 +341,11 @@ export const Layout: React.FC<LayoutProps> = ({
           )}
         </header>
 
-        <main className="mx-auto max-w-7xl px-4 pb-28 pt-5 sm:px-6 md:pb-24">{children}</main>
+        <main className="mx-auto max-w-7xl px-4 pb-28 pt-5 sm:px-6 md:pb-24">
+          <div key={activeTab} className="view-enter">
+            {children}
+          </div>
+        </main>
       </div>
 
       {/* Floating Quick Add + Button (always visible) */}
@@ -347,7 +357,7 @@ export const Layout: React.FC<LayoutProps> = ({
         }}
         aria-label="Aggiungi movimento rapido"
         title="Inserimento rapido"
-        className="fixed bottom-20 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg shadow-emerald-900/30 transition-colors hover:bg-emerald-500 md:bottom-6 md:right-6"
+        className="fixed bottom-20 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg shadow-brand-900/30 transition-colors hover:bg-brand-500 md:bottom-6 md:right-6"
       >
         <Plus className="h-6 w-6" aria-hidden="true" />
       </button>
@@ -383,13 +393,20 @@ export const Layout: React.FC<LayoutProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectTab(item.id)}
+                  aria-current={active ? 'page' : undefined}
                   className={`flex w-full flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition ${
                     active
-                      ? 'text-emerald-600 dark:text-emerald-400'
+                      ? 'text-brand-700 dark:text-brand-400'
                       : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
                   }`}
                 >
-                  <Icon className="h-5 w-5" aria-hidden="true" />
+                  <span
+                    className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors ${
+                      active ? 'bg-brand-500/15' : ''
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
                   <span className="truncate">{item.shortLabel}</span>
                 </button>
               </li>

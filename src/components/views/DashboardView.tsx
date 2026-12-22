@@ -21,13 +21,13 @@ import {
   ArrowUpRight,
   Landmark,
   PiggyBank,
-  ShieldCheck,
   TrendingUp,
   Wallet,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import {
   computeAnnualCompoundEstimate,
+  getCurrentMonthKey,
   getEffectiveCategory,
   withCurrentYear,
 } from '../../utils/financeEngine';
@@ -40,15 +40,22 @@ import {
 } from '../../utils/formatters';
 import { BalanceRestartCard } from '../BalanceRestartCard';
 import { DailyBudgetCard } from '../DailyBudgetCard';
+import { HomeHero } from '../HomeHero';
+import type { QuickAddEditTarget } from '../QuickAddModal';
+import { RecentExpenses } from '../RecentExpenses';
 import { CategoryIcon } from '../ui/CategoryBadge';
 import type { AppTab } from '../Layout';
 
 interface DashboardViewProps {
   onNavigateTab: (tab: AppTab, monthKey?: string) => void;
+  onEditExpense: (target: QuickAddEditTarget) => void;
 }
 
-export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab }) => {
-  const { state, timeline, updateSettings } = useFinance();
+export const DashboardView: React.FC<DashboardViewProps> = ({
+  onNavigateTab,
+  onEditExpense,
+}) => {
+  const { state, timeline } = useFinance();
   const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>('ALL');
 
@@ -163,12 +170,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab }) =
 
   return (
     <div className="space-y-6">
-      {/* Header & Controls */}
+      <HomeHero onOpenMonth={(monthKey) => onNavigateTab('month', monthKey)} />
+
+      <DailyBudgetCard />
+
+      <BalanceRestartCard />
+
+      <RecentExpenses
+        onEditExpense={onEditExpense}
+        onShowAll={() => onNavigateTab('month', getCurrentMonthKey())}
+      />
+
+      {/* Riepilogo dell'anno: filtri */}
       <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
         <div>
-          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-            Quadro Economico · {selectedYear}
-          </h1>
+          <h2 className="text-lg font-bold tracking-tight">Riepilogo {selectedYear}</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {selectedMonthKey === 'ALL'
               ? `${yearMonths.length} mesi attivi registrati (${
@@ -212,38 +228,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab }) =
               </option>
             ))}
           </select>
-
-          <button
-            type="button"
-            onClick={() => updateSettings({ mostraLiquiditaNetta: !showNet })}
-            aria-pressed={showNet}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-              showNet
-                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-            }`}
-          >
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Liquidità Reale Netta</span>
-          </button>
         </div>
       </section>
 
-      <DailyBudgetCard />
-      <BalanceRestartCard />
-
       {/* KPI Grid */}
-      <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <article className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Entrate Effettive
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              Entrate
             </span>
             <span className="rounded-lg bg-emerald-500/15 p-1.5 text-emerald-600 dark:text-emerald-400">
               <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+          <p className="mt-2 text-lg font-bold sm:text-2xl tabular-nums text-emerald-600 dark:text-emerald-400">
             {formatCurrency(summary.entrate)}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -251,41 +250,39 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab }) =
           </p>
         </article>
 
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <article className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Uscite Nette
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              Uscite
             </span>
             <span className="rounded-lg bg-rose-500/15 p-1.5 text-rose-600 dark:text-rose-400">
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-rose-600 dark:text-rose-400">
+          <p className="mt-2 text-lg font-bold sm:text-2xl tabular-nums text-rose-600 dark:text-rose-400">
             {formatCurrency(summary.usciteNette)}
           </p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-            <span>Ord: {formatCurrency(summary.ordinarie)}</span>
-            <span>·</span>
+          <div className="mt-1.5 flex flex-col text-xs text-slate-500 dark:text-slate-400">
+            <span>Ordinarie {formatCurrency(summary.ordinarie)}</span>
             <span className="text-amber-600 dark:text-amber-400">
-              X: {formatCurrency(summary.imprevisti)}
+              Imprevisti {formatCurrency(summary.imprevisti)}
             </span>
-            <span>·</span>
             <span className="text-violet-600 dark:text-violet-400">
-              SI: {formatCurrency(summary.ricorrenti)}
+              Fisse {formatCurrency(summary.ricorrenti)}
             </span>
           </div>
         </article>
 
-        <article className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-white to-white p-4 shadow-xs dark:via-slate-900 dark:to-slate-900">
+        <article className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-white to-white p-3.5 shadow-xs sm:p-4 dark:via-slate-900 dark:to-slate-900">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-              {showNet ? 'Liquidità Reale Netta' : 'Saldo Finale Liquido'}
+            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              {showNet ? 'Senza i debiti' : 'Saldo'}
             </span>
             <span className="rounded-lg bg-emerald-500/20 p-1.5 text-emerald-600 dark:text-emerald-300">
               <Wallet className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums">
+          <p className="mt-2 text-lg font-bold sm:text-2xl tabular-nums">
             {formatCurrency(showNet ? summary.liquiditaNetta : summary.saldoFinale)}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -297,16 +294,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab }) =
           </p>
         </article>
 
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <article className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Investimenti Cumulati
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              Investiti
             </span>
             <span className="rounded-lg bg-teal-500/15 p-1.5 text-teal-600 dark:text-teal-400">
               <TrendingUp className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-teal-600 dark:text-teal-400">
+          <p className="mt-2 text-lg font-bold sm:text-2xl tabular-nums text-teal-600 dark:text-teal-400">
             {formatCurrency(summary.investimentiCumulati)}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -318,16 +315,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab }) =
           </p>
         </article>
 
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <article className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Patrimonio Totale
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              Patrimonio
             </span>
             <span className="rounded-lg bg-indigo-500/15 p-1.5 text-indigo-600 dark:text-indigo-400">
               <PiggyBank className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
+          <p className="mt-2 text-lg font-bold sm:text-2xl tabular-nums text-indigo-600 dark:text-indigo-400">
             {formatCurrency(summary.patrimonioTotale)}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -335,16 +332,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab }) =
           </p>
         </article>
 
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <article className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Debiti Aperti / Da Verif.
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              Debiti
             </span>
             <span className="rounded-lg bg-amber-500/15 p-1.5 text-amber-600 dark:text-amber-400">
               <AlertCircle className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
+          <p className="mt-2 text-lg font-bold sm:text-2xl tabular-nums text-amber-600 dark:text-amber-400">
             {formatCurrency(timeline.unpaidDebtsTotal)}
           </p>
           <button
@@ -353,7 +350,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab }) =
             className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
           >
             <Landmark className="h-3 w-3" aria-hidden="true" />
-            Gestisci in Ricorrenti &amp; Debiti →
+            Gestisci
           </button>
         </article>
       </section>
@@ -364,9 +361,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab }) =
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-base font-semibold">Entrate vs Uscite Mensili</h2>
+              <h2 className="text-base font-semibold">Entrate e uscite mese per mese</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Confronto mensile con andamento del saldo ({showNet ? 'netto debiti' : 'lordo'})
+                La linea è il saldo{showNet ? ', senza i debiti' : ''}
               </p>
             </div>
           </div>
@@ -392,7 +389,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab }) =
                 <Line
                   type="monotone"
                   dataKey="Saldo"
-                  name={showNet ? 'Liquidità Netta' : 'Saldo Finale'}
+                  name={showNet ? 'Senza debiti' : 'Saldo'}
                   stroke="#6366f1"
                   strokeWidth={2.5}
                   dot={{ r: 4 }}
@@ -404,9 +401,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab }) =
 
         {/* Category Breakdown Donut + Ranked Bars */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-5 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-base font-semibold">Spese per Categoria</h2>
+          <h2 className="text-base font-semibold">Spese per categoria</h2>
           <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-            Ripartizione netta sul periodo selezionato
+            Dove sono andati i soldi nel periodo scelto
           </p>
 
           {categoryBreakdown.length === 0 ? (
@@ -487,13 +484,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab }) =
           <div>
             <h2 className="text-base font-semibold">
               {selectedMonthKey === 'ALL'
-                ? 'Traiettoria Liquidità & Patrimonio Cumulato'
-                : 'Curva Uscite Progressive vs Disponibilità'}
+                ? 'Come cresce il tuo patrimonio'
+                : 'Quanto hai speso durante il mese'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {selectedMonthKey === 'ALL'
-                ? 'Evoluzione della liquidità residua e del montante investito nei mesi'
-                : 'Andamento progressivo della spesa movimento per movimento rispetto al budget del mese'}
+                ? 'Soldi disponibili e investiti, mese per mese'
+                : 'Somma delle spese, rispetto ai soldi disponibili nel mese'}
             </p>
           </div>
           {selectedMonthKey !== 'ALL' && (

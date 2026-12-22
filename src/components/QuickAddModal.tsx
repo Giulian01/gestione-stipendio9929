@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Sparkles, TrendingUp } from 'lucide-react';
+import { Trash2, TrendingUp } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import type { Expense, TipologiaSpesa } from '../types/finance';
 import { getCurrentMonthKey, getSelectableMonths, matchCategory, toLocalIsoDate } from '../utils/financeEngine';
 import { formatAmountInput, parseAmount } from '../utils/amount';
-import { MONTH_NAMES_IT } from '../utils/formatters';
-import { CategoryBadge } from './ui/CategoryBadge';
+import { formatDayLabel, MONTH_NAMES_IT } from '../utils/formatters';
+import { CategoryIcon } from './ui/CategoryBadge';
 import { ModalDialog } from './ui/ModalDialog';
 
 export interface QuickAddEditTarget {
@@ -26,7 +26,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
   defaultMonthKey,
   editTarget,
 }) => {
-  const { state, addExpense, updateExpense, addExtraIncome, ensureMonthOpen } = useFinance();
+  const { state, addExpense, updateExpense, deleteExpense, addExtraIncome, ensureMonthOpen } = useFinance();
 
   const [mode, setMode] = useState<'uscita' | 'entrata'>('uscita');
   const [monthKey, setMonthKey] = useState(defaultMonthKey);
@@ -99,13 +99,11 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     [state, defaultMonthKey]
   );
 
-  const handleCatManualeChange = (val: string) => {
-    setCatManuale(val);
-    if (val === 'Investimenti') {
-      setIsInvestimento(true);
-    } else if (val && val !== 'Investimenti') {
-      setIsInvestimento(false);
-    }
+  /** Toccare la categoria riconosciuta, o quella già scelta, torna alla scelta automatica. */
+  const handleCategoryTap = (nome: string) => {
+    const next = nome === catManuale || nome === autoCategory ? '' : nome;
+    setCatManuale(next);
+    setIsInvestimento(next === 'Investimenti');
   };
 
   const handleToggleInvestimento = (checked: boolean) => {
@@ -116,6 +114,23 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
       setCatManuale('');
     }
   };
+
+  const handleDelete = () => {
+    if (!editTarget) return;
+    deleteExpense(editTarget.monthKey, editTarget.expense.id);
+    onClose();
+  };
+
+  const [selYear, selMonth] = monthKey.split('-').map(Number);
+  const detailsSummary = [
+    formatDayLabel(noDate ? null : data || null, toLocalIsoDate(new Date())),
+    monthKey !== getCurrentMonthKey() && `${MONTH_NAMES_IT[selMonth - 1]} ${selYear}`,
+    mode === 'uscita' &&
+      (tipologia === 'X' ? 'imprevisto' : tipologia === 'SI' ? 'fissa' : 'ordinaria'),
+    mode === 'uscita' && isRefund && 'rimborso',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -170,109 +185,60 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     <ModalDialog
       open={open}
       onClose={onClose}
-      title={editTarget ? 'Modifica movimento' : 'Inserimento rapido'}
-      subtitle={
-        editTarget
-          ? 'Aggiorna i dettagli della spesa selezionata'
-          : 'Registra una spesa o un’entrata in pochi secondi'
-      }
+      title={editTarget ? 'Modifica spesa' : 'Nuovo movimento'}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {!editTarget && (
-          <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
-            <button
-              type="button"
-              onClick={() => setMode('uscita')}
-              className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
-                mode === 'uscita'
-                  ? 'bg-white text-rose-600 shadow-sm dark:bg-slate-900 dark:text-rose-400'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
-            >
-              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-              Uscita / Rimborso
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('entrata')}
-              className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
-                mode === 'entrata'
-                  ? 'bg-white text-emerald-600 shadow-sm dark:bg-slate-900 dark:text-emerald-400'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
-            >
-              <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />
-              Entrata extra
-            </button>
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+            {(['uscita', 'entrata'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setMode(m)}
+                aria-pressed={mode === m}
+                className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                  mode === m
+                    ? 'bg-white shadow-sm dark:bg-slate-950'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
+              >
+                {m === 'uscita' ? 'Spesa' : 'Entrata'}
+              </button>
+            ))}
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="qa-amount" className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-              Importo (€) *
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                id="qa-amount"
-                type="text"
-                inputMode="decimal"
-                autoFocus
-                placeholder="es. 24,50"
-                value={importoStr}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val.startsWith('-')) {
-                    setIsRefund(true);
-                    setImportoStr(val.slice(1));
-                  } else {
-                    setImportoStr(val);
-                  }
-                }}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-lg font-semibold tabular-nums text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              />
-            </div>
-            {mode === 'uscita' && (
-              <button
-                type="button"
-                onClick={() => setIsRefund((v) => !v)}
-                className={`mt-1.5 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-                  isRefund
-                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
-                }`}
-              >
-                <span>{isRefund ? '− Rimborso / Storno attivo' : '+ Segna come rimborso (−)'}</span>
-              </button>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="qa-month" className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-              Mese di competenza
-            </label>
-            <select
-              id="qa-month"
-              value={monthKey}
-              disabled={Boolean(editTarget)}
-              onChange={(e) => setMonthKey(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 disabled:opacity-60"
-            >
-              {monthOptions.map((key) => {
-                const [y, m] = key.split('-').map(Number);
-                return (
-                  <option key={key} value={key}>
-                    {MONTH_NAMES_IT[m - 1]} {y}
-                  </option>
-                );
-              })}
-            </select>
+        <div>
+          <label htmlFor="qa-amount" className="block text-center text-xs font-medium text-slate-600 dark:text-slate-300">
+            {mode === 'uscita' && isRefund ? 'Importo rimborsato' : 'Importo'}
+          </label>
+          <div className="mt-1 flex items-baseline justify-center gap-1.5 border-b-2 border-slate-200 pb-1 focus-within:border-brand-500 dark:border-slate-700 dark:focus-within:border-brand-500">
+            <input
+              id="qa-amount"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              autoFocus
+              placeholder="0,00"
+              value={importoStr}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val.startsWith('-')) {
+                  setIsRefund(true);
+                  setImportoStr(val.slice(1));
+                } else {
+                  setImportoStr(val);
+                }
+              }}
+              className="w-full min-w-0 bg-transparent text-center text-4xl font-bold tabular-nums outline-none placeholder:text-slate-300 dark:placeholder:text-slate-600"
+            />
+            <span className="text-2xl font-semibold text-slate-500 dark:text-slate-400">€</span>
           </div>
         </div>
 
         <div>
           <label htmlFor="qa-desc" className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-            Descrizione / Causale
+            Descrizione
           </label>
           <input
             id="qa-desc"
@@ -281,7 +247,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
             placeholder={mode === 'entrata' ? 'es. Rimborso spese, Bonus...' : 'es. Lidl, Benzina, Netflix...'}
             value={descrizione}
             onChange={(e) => setDescrizione(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
           />
           <datalist id="qa-desc-suggestions">
             {historicalDescriptions.map((d) => (
@@ -290,101 +256,157 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
           </datalist>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <div className="mb-1 flex items-center justify-between">
-              <label htmlFor="qa-date" className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                Data movimento
-              </label>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <input
-                  type="checkbox"
-                  checked={noDate}
-                  onChange={(e) => setNoDate(e.target.checked)}
-                  className="rounded"
-                />
-                Senza data
-              </label>
-            </div>
-            <input
-              id="qa-date"
-              type="date"
-              disabled={noDate}
-              value={data}
-              onChange={(e) => setData(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-            />
-          </div>
-
-          {mode === 'uscita' && (
-            <div>
-              <span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-                Tipologia spesa
-              </span>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(['ORDINARIA', 'X', 'SI'] as const).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setTipologia(t)}
-                    className={`rounded-xl border px-2 py-2 text-xs font-semibold transition ${
-                      tipologia === t
-                        ? t === 'X'
-                          ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                          : t === 'SI'
-                          ? 'border-violet-500 bg-violet-500/15 text-violet-700 dark:text-violet-300'
-                          : 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
-                    }`}
-                  >
-                    {t === 'ORDINARIA' ? 'Ordinaria' : t === 'X' ? 'X Imprev.' : 'SI Ricorr.'}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
         {mode === 'uscita' && (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/50">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                <Sparkles className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
-                <span>Categoria rilevata:</span>
-                <CategoryBadge categoryName={effectivePreviewCategory} categories={state.categories} />
+          <fieldset>
+            <legend className="mb-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+              Categoria
+              {!catManuale && descrizione.trim() !== '' && (
+                <span className="font-normal text-slate-500 dark:text-slate-400"> · scelta in automatico</span>
+              )}
+            </legend>
+            <div className="grid grid-cols-4 gap-1.5">
+              {state.categories.map((cat) => {
+                const selected = cat.nome === effectivePreviewCategory;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => handleCategoryTap(cat.nome)}
+                    aria-pressed={selected}
+                    className={`flex min-w-0 flex-col items-center gap-1 rounded-xl border-2 px-1 py-2 text-[11px] leading-tight transition ${
+                      selected
+                        ? 'font-semibold'
+                        : 'border-transparent bg-slate-50 text-slate-600 hover:bg-slate-100 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`}
+                    style={
+                      selected
+                        ? { borderColor: cat.colore, backgroundColor: `${cat.colore}18` }
+                        : undefined
+                    }
+                  >
+                    <span style={{ color: cat.colore }}>
+                      <CategoryIcon iconName={cat.icona} className="h-5 w-5" />
+                    </span>
+                    <span className="line-clamp-2 w-full text-center hyphens-auto">{cat.nome}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+        )}
+
+        <details
+          key={editTarget?.expense.id ?? 'nuovo'}
+          open={Boolean(editTarget)}
+          className="rounded-xl border border-slate-200 px-3.5 dark:border-slate-700"
+        >
+          <summary className="cursor-pointer py-3 text-sm font-semibold">
+            Altri dettagli
+            <span className="ml-1.5 text-xs font-normal text-slate-500 dark:text-slate-400">
+              {detailsSummary}
+            </span>
+          </summary>
+          <div className="space-y-3.5 pb-3.5">
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label htmlFor="qa-date" className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                  Data
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  <input
+                    type="checkbox"
+                    checked={noDate}
+                    onChange={(e) => setNoDate(e.target.checked)}
+                    className="rounded"
+                  />
+                  Senza data
+                </label>
               </div>
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-300">
-                <input
-                  type="checkbox"
-                  checked={isInvestimento}
-                  onChange={(e) => handleToggleInvestimento(e.target.checked)}
-                  className="h-4 w-4 rounded"
-                />
-                <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
-                Investimento
-              </label>
+              <input
+                id="qa-date"
+                type="date"
+                disabled={noDate}
+                value={data}
+                onChange={(e) => setData(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-brand-500 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              />
             </div>
 
-            <div className="mt-2.5">
-              <label htmlFor="qa-cat" className="mb-1 block text-xs text-slate-500 dark:text-slate-400">
-                Override manuale categoria (opzionale)
+            <div>
+              <label htmlFor="qa-month" className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                Mese in cui conta
               </label>
               <select
-                id="qa-cat"
-                value={catManuale}
-                onChange={(e) => handleCatManualeChange(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                id="qa-month"
+                value={monthKey}
+                disabled={Boolean(editTarget)}
+                onChange={(e) => setMonthKey(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 disabled:opacity-60"
               >
-                <option value="">Automatica ({autoCategory})</option>
-                {state.categories.map((cat) => (
-                  <option key={cat.id} value={cat.nome}>
-                    {cat.nome}
-                  </option>
-                ))}
+                {monthOptions.map((key) => {
+                  const [y, m] = key.split('-').map(Number);
+                  return (
+                    <option key={key} value={key}>
+                      {MONTH_NAMES_IT[m - 1]} {y}
+                    </option>
+                  );
+                })}
               </select>
             </div>
+
+            {mode === 'uscita' && (
+              <div>
+                <span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                  Tipo di spesa
+                </span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['ORDINARIA', 'X', 'SI'] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setTipologia(t)}
+                      className={`rounded-xl border px-2 py-2 text-xs font-semibold transition ${
+                        tipologia === t
+                          ? t === 'X'
+                            ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            : t === 'SI'
+                            ? 'border-violet-500 bg-violet-500/15 text-violet-700 dark:text-violet-300'
+                            : 'border-brand-500 bg-brand-500/15 text-brand-700 dark:text-brand-300'
+                          : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
+                      }`}
+                    >
+                      {t === 'ORDINARIA' ? 'Ordinaria' : t === 'X' ? 'Imprevisto' : 'Fissa'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {mode === 'uscita' && (
+              <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                <label className="inline-flex cursor-pointer items-center gap-2 py-1">
+                  <input
+                    type="checkbox"
+                    checked={isRefund}
+                    onChange={(e) => setIsRefund(e.target.checked)}
+                    className="h-4 w-4"
+                  />
+                  È un rimborso
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-2 py-1">
+                  <input
+                    type="checkbox"
+                    checked={isInvestimento}
+                    onChange={(e) => handleToggleInvestimento(e.target.checked)}
+                    className="h-4 w-4"
+                  />
+                  <TrendingUp className="h-4 w-4 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                  Investimento
+                </label>
+              </div>
+            )}
           </div>
-        )}
+        </details>
 
         {errorMsg && (
           <p role="alert" className="rounded-lg bg-rose-500/15 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-300">
@@ -392,19 +414,22 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
           </p>
         )}
 
-        <div className="flex items-center justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            Annulla
-          </button>
+        <div className="sticky bottom-0 -mx-5 -mb-4 flex gap-2 border-t border-slate-200 bg-white px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))] dark:border-slate-800 dark:bg-slate-900">
+          {editTarget && (
+            <button
+              type="button"
+              onClick={handleDelete}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 px-4 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-500/10 dark:text-rose-400"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              Elimina
+            </button>
+          )}
           <button
             type="submit"
-            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
+            className="flex-1 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
           >
-            {editTarget ? 'Salva modifiche' : 'Salva movimento'}
+            {editTarget ? 'Salva modifiche' : mode === 'uscita' ? 'Salva spesa' : 'Salva entrata'}
           </button>
         </div>
       </form>
