@@ -25,6 +25,7 @@ import {
   toLocalIsoDate,
 } from '../utils/financeEngine';
 import { normalizeTypo, slugifyId } from '../utils/normalizer';
+import { saveSafetyCopy } from '../utils/safetyCopies';
 
 const STORAGE_KEY = 'gestione_stipendio_pwa_v1';
 
@@ -110,8 +111,9 @@ interface FinanceContextValue {
       tipologia: TipologiaSpesa;
     }
   ) => void;
-  replaceState: (newState: FinanceState) => void;
-  resetToInitialSeed: () => void;
+  /** Sostituisce i dati dopo averne salvata una copia; false se la copia non riesce. */
+  replaceState: (newState: FinanceState, reason: string) => boolean;
+  resetToInitialSeed: () => boolean;
   driveSync: GoogleDriveSyncHandle;
 }
 
@@ -621,12 +623,17 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   // Dopo una sostituzione dei dati l'ultima eliminazione non è più annullabile
-  const replaceState = useCallback((newState: FinanceState) => {
+  const replaceState = useCallback((newState: FinanceState, reason: string) => {
+    if (!saveSafetyCopy(stateRef.current, reason)) return false;
     setPendingUndo(null);
     setState(newState);
+    return true;
   }, []);
 
-  const resetToInitialSeed = useCallback(() => replaceState(INITIAL_FINANCE_STATE), [replaceState]);
+  const resetToInitialSeed = useCallback(
+    () => replaceState(INITIAL_FINANCE_STATE, 'Prima del ripristino dei dati 2026'),
+    [replaceState]
+  );
 
   const driveSync = useGoogleDriveSync(state, INITIAL_FINANCE_STATE, setState);
 
