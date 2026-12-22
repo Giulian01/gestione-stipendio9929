@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CalendarClock, HandCoins, PiggyBank, Wallet, type LucideIcon } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import type { ExpectedSalary } from '../types/finance';
 import { formatAmountInput, parseAmount } from '../utils/amount';
@@ -10,18 +11,25 @@ import {
   suggestSalaryDate,
 } from '../utils/dailyBudget';
 import { getCurrentMonthKey, toLocalIsoDate } from '../utils/financeEngine';
+import { totalSetAside } from '../utils/goals';
 import { formatCurrency, formatDayMonth, formatMonthLabel } from '../utils/formatters';
 import { tapFeedback } from '../utils/haptics';
-import { buildSpendLine } from '../utils/spendLine';
 import { BalanceRestart } from './BalanceRestart';
 import { SalarySplitForm } from './SalarySplitForm';
 import { ModalDialog } from './ui/ModalDialog';
+import { Ring } from './ui/Ring';
 import { RollingAmount } from './ui/RollingAmount';
-import { TrendLine } from './ui/TrendLine';
 
-const HERO_REM = 9;
+const HERO_REM = 5.5;
 
-/** La cifra di oggi e, sotto, da dove viene. */
+const PARTS: Record<string, { label: string; color: string; Icon: LucideIcon }> = {
+  spendere: { label: 'Da spendere', color: '#34d399', Icon: Wallet },
+  fisse: { label: 'Spese fisse in arrivo', color: '#fbbf24', Icon: CalendarClock },
+  parte: { label: 'Messi da parte', color: '#38bdf8', Icon: PiggyBank },
+  debiti: { label: 'Debiti da pagare', color: '#fb7185', Icon: HandCoins },
+};
+
+/** Quanto si può spendere oggi, dentro l'anello che divide i soldi sul conto. */
 export const HomeToday: React.FC = () => {
   const { state, timeline, updateSettings, updateMonthIncome } = useFinance();
   const [editing, setEditing] = useState(false);
@@ -33,8 +41,6 @@ export const HomeToday: React.FC = () => {
   const today = toLocalIsoDate(new Date());
   const expected = state.settings.stipendioAtteso;
   const budget = expected && computeDailyBudget(state, timeline, expected, today);
-  const debts = timeline.unpaidDebtsTotal;
-  const showNet = state.settings.mostraLiquiditaNetta;
   const latest = timeline.orderedMonths.at(-1);
   const saldo = latest?.saldoFinale ?? state.settings.saldoInizialePrimoMese;
   const bustaPaga = parseAmount(amount);
@@ -44,109 +50,121 @@ export const HomeToday: React.FC = () => {
     if (!expected || !(bustaPaga > 0)) return;
     updateMonthIncome(expected.monthKey, { bustaPaga });
     updateSettings({
-      stipendioAtteso: salaryAfter(expected, today, state.settings.giornoStipendio ?? DEFAULT_PAYDAY),
+      stipendioAtteso: salaryAfter(
+        expected,
+        today,
+        state.settings.giornoStipendio ?? DEFAULT_PAYDAY,
+      ),
     });
     tapFeedback();
     setArriving(false);
     setToSplit(bustaPaga);
   };
 
-  const debtToggle = debts > 0 && (
-    <button
-      type="button"
-      onClick={() => updateSettings({ mostraLiquiditaNetta: !showNet })}
-      aria-pressed={showNet}
-      className="btn-2"
-    >
-      {showNet ? 'Conta anche i debiti' : 'Togli i debiti'}
-    </button>
-  );
+  const debiti = budget ? budget.debiti : timeline.unpaidDebtsTotal;
+  const parte = budget ? budget.risparmi : totalSetAside(state.goals);
+  const fisse = budget ? budget.ricorrentiMancanti : 0;
+  const sulConto = budget ? budget.saldo - budget.bustaNonArrivata : saldo;
+  const spendibili = budget ? budget.disponibile : saldo - debiti - parte;
+  const parts = [
+    { id: 'spendere', value: spendibili },
+    { id: 'fisse', value: fisse },
+    { id: 'parte', value: parte },
+    { id: 'debiti', value: debiti },
+  ].filter((p) => p.id === 'spendere' || p.value !== 0);
+  const dopo = saldo - (budget?.saldo ?? saldo);
 
   return (
     <>
       <section aria-label="Quanto puoi spendere" className="sec">
-        {expected && budget ? (
-          <SpendToday expected={expected} budget={budget} today={today} />
-        ) : (
-          <>
-            <RollingAmount value={showNet ? saldo - debts : saldo} maxRem={HERO_REM} />
-            <h1 className="mt-1 text-lg text-slate-500 dark:text-slate-400">
-              {showNet && debts > 0 ? 'saldo, senza i debiti' : 'saldo'}
-            </h1>
-          </>
+        <Ring parts={parts.map((p) => ({ ...p, color: PARTS[p.id].color }))}>
+          {expected && budget ? (
+            <SpendToday expected={expected} budget={budget} />
+          ) : (
+            <>
+              <RollingAmount
+                value={saldo}
+                maxRem={HERO_REM}
+                center
+                className={`w-full ${saldo < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}
+              />
+              <h1 className="text-lg text-[var(--dim)]">sul conto</h1>
+            </>
+          )}
+        </Ring>
+
+        <dl className="mt-6 space-y-2.5 tabular-nums">
+          {parts.map(({ id, value }) => {
+            const { label, color, Icon } = PARTS[id];
+            const missing = value < 0;
+            return (
+              <div key={id} className="flex items-center gap-3">
+                <span
+                  aria-hidden="true"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#141515]"
+                  style={{ backgroundColor: color }}
+                >
+                  <Icon className="h-4.5 w-4.5" strokeWidth={2.1} />
+                </span>
+                <dt className="flex-1">{missing ? 'Mancano' : label}</dt>
+                <dd
+                  className={`font-semibold ${missing ? 'text-rose-600 dark:text-rose-400' : ''}`}
+                >
+                  {formatCurrency(Math.abs(value))}
+                </dd>
+              </div>
+            );
+          })}
+          <div className="flex justify-between gap-4 border-t border-[var(--line)] pt-3 text-lg font-bold">
+            <dt>In tutto sul conto</dt>
+            <dd>{formatCurrency(sulConto)}</dd>
+          </div>
+        </dl>
+        {budget && budget.bustaNonArrivata !== 0 && (
+          <p className="hint mt-2 tabular-nums">
+            Lo stipendio di {formatCurrency(budget.bustaNonArrivata)} non è arrivato, quindi non è
+            contato.
+          </p>
         )}
-        <div className="mt-3 flex flex-wrap">
+        {Math.abs(dopo) >= 0.005 && (
+          <p className="hint mt-2 tabular-nums">
+            Nei mesi seguenti hai già registrato altri {formatCurrency(dopo)}, qui non contati.
+          </p>
+        )}
+
+        <div className="mt-4 flex flex-wrap items-center">
           {expected && budget ? (
             <>
               <button
                 type="button"
                 onClick={() => {
-                  setAmount(budget.bustaNonArrivata ? formatAmountInput(budget.bustaNonArrivata) : '');
+                  setAmount(
+                    budget.bustaNonArrivata ? formatAmountInput(budget.bustaNonArrivata) : '',
+                  );
                   setArriving(true);
                 }}
-                className="btn-2"
+                className="btn mr-2"
               >
-                È arrivato
+                È arrivato lo stipendio
               </button>
               <button type="button" onClick={() => setEditing(true)} className="btn-2">
                 Sposta la data
               </button>
             </>
           ) : (
-            <>
-              <button type="button" onClick={() => setEditing(true)} className="btn-2">
-                Scopri quanto puoi spendere al giorno
-              </button>
-              {debtToggle}
-            </>
+            <button type="button" onClick={() => setEditing(true)} className="btn mr-2">
+              Scopri quanto puoi spendere al giorno
+            </button>
           )}
-        </div>
-      </section>
-
-      <section aria-labelledby="balance-title" className="sec">
-        <h2 id="balance-title" className="ttl flex justify-between gap-4 tabular-nums">
-          <span>{budget && showNet && debts > 0 ? 'Saldo senza i debiti' : 'Saldo'}</span>
-          <span>{formatCurrency(showNet ? saldo - debts : saldo)}</span>
-        </h2>
-        {expected && budget && (
-          <dl className="mt-3 space-y-2 tabular-nums">
-            {(
-              [
-                ['Stipendio non ancora arrivato', budget.bustaNonArrivata],
-                ['Debiti', showNet ? 0 : budget.debiti],
-                ['Messi da parte', budget.risparmi],
-                ['Spese fisse in arrivo', budget.ricorrentiMancanti],
-              ] as const
-            ).map(
-              ([label, value]) =>
-                value !== 0 && (
-                  <div key={label} className="flex justify-between gap-4 text-slate-500 dark:text-slate-400">
-                    <dt>{label}</dt>
-                    <dd>−{formatCurrency(value)}</dd>
-                  </div>
-                )
-            )}
-            {Math.abs(saldo - budget.saldo) >= 0.005 && (
-              <div className="flex justify-between gap-4 text-slate-500 dark:text-slate-400">
-                <dt>Registrato nei mesi seguenti</dt>
-                <dd>{formatCurrency(budget.saldo - saldo)}</dd>
-              </div>
-            )}
-            <div className="flex justify-between gap-4">
-              <dt>Restano da spendere</dt>
-              <dd className={budget.disponibile < 0 ? 'text-rose-600 dark:text-rose-400' : ''}>
-                {formatCurrency(budget.disponibile)}
-              </dd>
-            </div>
-          </dl>
-        )}
-        <div className="mt-2 flex flex-wrap items-center">
-          {expected && debtToggle}
           <BalanceRestart />
         </div>
       </section>
 
-      <ModalDialog open={editing} onClose={() => setEditing(false)} title="Quando arriva lo stipendio">
+      <ModalDialog
+        open={editing}
+        onClose={() => setEditing(false)}
+        title="Quando arriva lo stipendio"
+      >
         <SalaryForm
           expected={expected}
           onCancel={() => setEditing(false)}
@@ -162,7 +180,9 @@ export const HomeToday: React.FC = () => {
         open={arriving}
         onClose={() => setArriving(false)}
         title="Stipendio arrivato"
-        subtitle={expected && `Viene salvato come busta paga di ${formatMonthLabel(expected.monthKey)}.`}
+        subtitle={
+          expected && `Viene salvato come busta paga di ${formatMonthLabel(expected.monthKey)}.`
+        }
       >
         <form onSubmit={confirmArrival} className="space-y-6">
           <label className="block">
@@ -199,60 +219,27 @@ export const HomeToday: React.FC = () => {
 const SpendToday: React.FC<{
   expected: ExpectedSalary;
   budget: ReturnType<typeof computeDailyBudget>;
-  today: string;
-}> = ({ expected, budget, today }) => {
-  const { state } = useFinance();
-  const [active, setActive] = useState<number | null>(null);
-  const { punti, oggi } = buildSpendLine(state, budget, expected.data, today);
-  const last = punti.length - 1;
-  const amount = budget.alGiorno ?? budget.disponibile;
-  const { daysLate } = budget;
-
-  const restText =
-    budget.alGiorno === null
+}> = ({ expected, budget }) => {
+  const { alGiorno, disponibile, daysLate } = budget;
+  const short = disponibile < 0;
+  const text =
+    alGiorno === null
       ? daysLate === 0
-        ? 'ancora da spendere, stipendio previsto oggi'
-        : `ancora da spendere, stipendio in ritardo di ${daysLate === 1 ? '1 giorno' : `${daysLate} giorni`}`
-      : budget.disponibile < 0
-        ? `al giorno: ti mancano ${formatCurrency(-budget.disponibile)} per arrivare al ${formatDayMonth(expected.data)}`
-        : `al giorno fino allo stipendio, ${formatDayMonth(expected.data)}`;
-
-  const valueAt = (i: number) => (i < oggi ? punti[i].spesoDaAllora : punti[i].valore);
-  const textAt = (i: number) =>
-    i < oggi
-      ? `spesi dopo il ${formatDayMonth(punti[i].data)}`
-      : i === oggi
-        ? 'da spendere, da oggi allo stipendio'
-        : `ti restano il ${formatDayMonth(punti[i].data)}, spendendo ${formatCurrency(amount)} al giorno`;
+        ? 'da spendere, stipendio previsto oggi'
+        : `da spendere, stipendio in ritardo di ${daysLate === 1 ? '1 giorno' : `${daysLate} giorni`}`
+      : short
+        ? `al giorno: non bastano fino al ${formatDayMonth(expected.data)}`
+        : `al giorno fino al ${formatDayMonth(expected.data)}`;
 
   return (
     <>
       <RollingAmount
-        value={active === null ? amount : valueAt(active)}
-        restValue={amount}
+        value={alGiorno ?? disponibile}
         maxRem={HERO_REM}
-        className={active === null && budget.disponibile < 0 ? 'text-rose-600 dark:text-rose-400' : ''}
+        center
+        className={`w-full ${short ? 'text-rose-600 dark:text-rose-400' : ''}`}
       />
-      <h1 className="mt-1 min-h-14 text-lg leading-7 text-slate-500 dark:text-slate-400">
-        {active === null ? restText : textAt(active)}
-      </h1>
-      <div className="mt-4">
-        <TrendLine
-          values={punti.map((p) => p.valore)}
-          height={210}
-          label="Scorri i giorni fino allo stipendio"
-          describe={(i) => `${formatCurrency(valueAt(i))} ${textAt(i)}`}
-          rest={oggi}
-          active={active}
-          onActive={setActive}
-          forecastFrom={oggi}
-          ticks={[
-            { index: 0, label: formatDayMonth(punti[0].data) },
-            ...(oggi < last ? [{ index: oggi, label: 'oggi' }] : []),
-            { index: last, label: oggi < last ? 'stipendio' : 'oggi' },
-          ]}
-        />
-      </div>
+      <h1 className="max-w-44 text-base leading-snug text-[var(--dim)] sm:max-w-52 sm:text-lg">{text}</h1>
     </>
   );
 };
@@ -265,11 +252,13 @@ const SalaryForm: React.FC<{
   const { state } = useFinance();
   const usualDay = state.settings.giornoStipendio ?? DEFAULT_PAYDAY;
   const [data, setData] = useState(
-    () => expected?.data ?? suggestSalaryDate(toLocalIsoDate(new Date()), usualDay)
+    () => expected?.data ?? suggestSalaryDate(toLocalIsoDate(new Date()), usualDay),
   );
   const [monthKey, setMonthKey] = useState(expected?.monthKey ?? '');
   const current = getCurrentMonthKey();
-  const options = [...new Set([expected?.monthKey ?? current, current, nextMonthKey(current)])].sort();
+  const options = [
+    ...new Set([expected?.monthKey ?? current, current, nextMonthKey(current)]),
+  ].sort();
 
   return (
     <form

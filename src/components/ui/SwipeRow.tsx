@@ -38,7 +38,7 @@ export const SwipeRow: React.FC<{
         </div>
       )}
       <div
-        className={`relative touch-pan-y bg-[var(--bg)] ${
+        className={`relative touch-pan-y bg-[var(--card)] ${
           offset === 0 ? 'transition-transform duration-200' : ''
         }`}
         style={offset === 0 ? undefined : { transform: `translateX(${offset}px)` }}

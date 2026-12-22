@@ -6,12 +6,15 @@ import { parseExcelWorkbook } from '../../utils/excelParser';
 import { exportMovementsToCsv, matchCategory, toLocalIsoDate } from '../../utils/financeEngine';
 import { formatMonthLabel } from '../../utils/formatters';
 import { countMovements, mergeExcelImport, parseJsonBackup } from '../../utils/importState';
+import { nextCategoryColor } from '../../utils/categoryStyle';
 import { showExplanationsAgain } from '../../utils/firstUse';
 import { readSafetyCopies } from '../../utils/safetyCopies';
+import { CategoryLookDialog } from '../CategoryLookDialog';
 import { ReminderSettings } from '../ReminderSettings';
 import { ReportPanel } from '../ReportPanel';
 import { AccentPicker } from '../ui/AccentPicker';
 import { AmountInput } from '../ui/AmountInput';
+import { CategoryIcon } from '../ui/CategoryIcon';
 import { Hint } from '../ui/Hint';
 import { ModalDialog } from '../ui/ModalDialog';
 
@@ -37,6 +40,7 @@ export const SettingsView: React.FC = () => {
     state,
     updateSettings,
     addCategory,
+    updateCategory,
     deleteCategory,
     addKeywordRule,
     deleteKeywordRule,
@@ -75,13 +79,15 @@ export const SettingsView: React.FC = () => {
 
   // New Category form
   const [newCatName, setNewCatName] = useState('');
+  /** Categoria di cui si sta cambiando colore e icona. */
+  const [lookId, setLookId] = useState<string | null>(null);
   const [newCatDesc, setNewCatDesc] = useState('');
 
   // Import/Export state
   const excelInputRef = useRef<HTMLInputElement>(null);
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const [statusBanner, setStatusBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(
-    null
+    null,
   );
   const [excelPreview, setExcelPreview] = useState<{
     state: FinanceState;
@@ -104,20 +110,20 @@ export const SettingsView: React.FC = () => {
         : {
             type: 'err',
             text: 'Spazio insufficiente per la copia di sicurezza: i dati non sono stati modificati.',
-          }
+          },
     );
   const [resetModalOpen, setResetModalOpen] = useState(false);
 
   const testMatch = useMemo(
     () => (testDesc.trim() ? matchCategory(testDesc, state.keywordRules) : null),
-    [testDesc, state.keywordRules]
+    [testDesc, state.keywordRules],
   );
 
   const filteredRules = useMemo(() => {
     const q = kwFilter.trim().toLowerCase();
     if (!q) return state.keywordRules;
     return state.keywordRules.filter(
-      (r) => r.keyword.toLowerCase().includes(q) || r.categoria.toLowerCase().includes(q)
+      (r) => r.keyword.toLowerCase().includes(q) || r.categoria.toLowerCase().includes(q),
     );
   }, [state.keywordRules, kwFilter]);
 
@@ -181,7 +187,7 @@ export const SettingsView: React.FC = () => {
         <div
           role="group"
           aria-label="Sezioni delle impostazioni"
-          className="mt-2 flex flex-wrap gap-x-5"
+          className="mt-2 flex flex-wrap gap-2"
         >
           {SECTIONS.map(({ id, label }) => (
             <button
@@ -191,7 +197,7 @@ export const SettingsView: React.FC = () => {
               aria-pressed={section === id}
               className="opt"
             >
-{label}
+              {label}
             </button>
           ))}
         </div>
@@ -229,16 +235,16 @@ export const SettingsView: React.FC = () => {
                 {driveSync.status === 'synced'
                   ? 'Sincronizzato'
                   : driveSync.status === 'syncing'
-                  ? 'Sincronizzazione...'
-                  : driveSync.status === 'connecting'
-                  ? 'Connessione...'
-                  : driveSync.status === 'conflict'
-                  ? 'Conflitto rilevato'
-                  : driveSync.status === 'error'
-                  ? 'Errore'
-                  : driveSync.status === 'paused'
-                  ? 'Da ricollegare'
-                  : 'Non connesso'}
+                    ? 'Sincronizzazione...'
+                    : driveSync.status === 'connecting'
+                      ? 'Connessione...'
+                      : driveSync.status === 'conflict'
+                        ? 'Conflitto rilevato'
+                        : driveSync.status === 'error'
+                          ? 'Errore'
+                          : driveSync.status === 'paused'
+                            ? 'Da ricollegare'
+                            : 'Non connesso'}
               </span>
             </div>
 
@@ -263,7 +269,9 @@ export const SettingsView: React.FC = () => {
                   onClick={() => void driveSync.connect()}
                   className="btn"
                 >
-                  {driveSync.status === 'paused' ? 'Ricollega Google Drive' : 'Connetti Google Drive'}
+                  {driveSync.status === 'paused'
+                    ? 'Ricollega Google Drive'
+                    : 'Connetti Google Drive'}
                 </button>
               ) : (
                 <>
@@ -317,7 +325,10 @@ export const SettingsView: React.FC = () => {
             {driveSync.conflict && (
               <div className="space-y-2 text-sm">
                 <p className="text-amber-700 dark:text-amber-300">
-                  Trovati dati diversi su Google Drive ({formatSyncTime(driveSync.conflict.remoteUpdatedAt)}) e su questo dispositivo ({formatSyncTime(driveSync.conflict.localUpdatedAt)}). Le modifiche compatibili vengono unite: per quelle in contrasto, quale versione vuoi mantenere?
+                  Trovati dati diversi su Google Drive (
+                  {formatSyncTime(driveSync.conflict.remoteUpdatedAt)}) e su questo dispositivo (
+                  {formatSyncTime(driveSync.conflict.localUpdatedAt)}). Le modifiche compatibili
+                  vengono unite: per quelle in contrasto, quale versione vuoi mantenere?
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -357,35 +368,19 @@ export const SettingsView: React.FC = () => {
                 className="hidden"
               />
 
-              <button
-                type="button"
-                onClick={() => excelInputRef.current?.click()}
-                className="btn"
-              >
+              <button type="button" onClick={() => excelInputRef.current?.click()} className="btn">
                 Importa Excel (.xlsx)
               </button>
 
-              <button
-                type="button"
-                onClick={handleExportCsv}
-                className="btn-2"
-              >
+              <button type="button" onClick={handleExportCsv} className="btn-2">
                 Esporta per Excel (CSV)
               </button>
 
-              <button
-                type="button"
-                onClick={handleExportJson}
-                className="btn-2"
-              >
+              <button type="button" onClick={handleExportJson} className="btn-2">
                 Salva una copia
               </button>
 
-              <button
-                type="button"
-                onClick={() => jsonInputRef.current?.click()}
-                className="btn-2"
-              >
+              <button type="button" onClick={() => jsonInputRef.current?.click()} className="btn-2">
                 Ripristina una copia
               </button>
             </div>
@@ -398,7 +393,9 @@ export const SettingsView: React.FC = () => {
                 Salvate su questo dispositivo prima di ogni importazione o ripristino (ultime 5).
               </p>
               {safetyCopies.length === 0 ? (
-                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Ancora nessuna copia.</p>
+                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                  Ancora nessuna copia.
+                </p>
               ) : (
                 <ul className="mt-2 space-y-1.5">
                   {safetyCopies.map((copy) => (
@@ -429,7 +426,7 @@ export const SettingsView: React.FC = () => {
       )}
 
       {section === 'categorie' && (
-        <section className="grid grid-cols-1 lg:grid-cols-12 lg:gap-x-16">
+        <section className="grid grid-cols-1 lg:grid-cols-12 lg:gap-x-4">
           {/* Categories */}
           <div className="sec space-y-3 lg:col-span-5">
             <h2 className="ttl">Categorie ({state.categories.length})</h2>
@@ -441,7 +438,7 @@ export const SettingsView: React.FC = () => {
                 addCategory({
                   nome: newCatName.trim(),
                   descrizione: newCatDesc.trim(),
-                  colore: '#64748b',
+                  colore: nextCategoryColor(state.categories),
                   icona: 'Tag',
                 });
                 setNewCatName('');
@@ -456,28 +453,31 @@ export const SettingsView: React.FC = () => {
                 onChange={(e) => setNewCatName(e.target.value)}
                 className="field min-w-0 flex-1"
               />
-              <button
-                type="submit"
-                className="btn"
-              >
+              <button type="submit" className="btn">
                 Aggiungi
               </button>
             </form>
 
+            <Hint id="aspetto-categorie">Tocca una categoria per cambiarle colore e icona.</Hint>
             <div className="rows">
               {state.categories.map((cat) => (
-                <div
-                  key={cat.id}
-                  className="flex items-center justify-between gap-3 py-1"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate">{cat.nome}</p>
-                    {cat.descrizione && (
-                      <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">
-                        {cat.descrizione}
-                      </p>
-                    )}
-                  </div>
+                <div key={cat.id} className="flex items-center gap-3 py-2">
+                  <button
+                    type="button"
+                    onClick={() => setLookId(cat.id)}
+                    aria-label={`Cambia colore e icona di ${cat.nome}`}
+                    className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
+                  >
+                    <CategoryIcon name={cat.nome} />
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{cat.nome}</span>
+                      {cat.descrizione && (
+                        <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
+                          {cat.descrizione}
+                        </span>
+                      )}
+                    </span>
+                  </button>
                   {cat.nome !== 'Altro' && cat.nome !== 'Investimenti' && (
                     <button
                       type="button"
@@ -497,9 +497,7 @@ export const SettingsView: React.FC = () => {
           <div className="sec space-y-3 lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="ttl">
-                  Categorie automatiche ({state.keywordRules.length})
-                </h2>
+                <h2 className="ttl">Categorie automatiche ({state.keywordRules.length})</h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   La prima parola chiave trovata nel testo assegna automaticamente la categoria.
                 </p>
@@ -534,26 +532,21 @@ export const SettingsView: React.FC = () => {
                   </option>
                 ))}
               </select>
-              <button
-                type="submit"
-                className="btn"
-              >
+              <button type="submit" className="btn">
                 Aggiungi regola
               </button>
             </form>
 
             {/* Live Test Box */}
-            <div className="flex flex-wrap items-center gap-3 border-b border-slate-400">
+            <div className="flex flex-wrap items-center gap-3">
               <input
                 type="text"
                 placeholder="Testa descrizione (es. Biglietto treno padova)..."
                 value={testDesc}
                 onChange={(e) => setTestDesc(e.target.value)}
-                className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none"
+                className="field min-w-0 flex-1"
               />
-              {testMatch && (
-                <strong className="font-medium">{testMatch}</strong>
-              )}
+              {testMatch && <strong className="font-medium">{testMatch}</strong>}
             </div>
 
             <input
@@ -566,10 +559,7 @@ export const SettingsView: React.FC = () => {
 
             <div className="flex max-h-72 flex-wrap gap-x-6 overflow-y-auto">
               {filteredRules.map((rule) => (
-                <span
-                  key={rule.id}
-                  className="inline-flex items-center gap-1.5 text-sm"
-                >
+                <span key={rule.id} className="inline-flex items-center gap-1.5 text-sm">
                   <span className="font-medium">{rule.keyword}</span>
                   <span className="text-slate-600 dark:text-slate-300">{rule.categoria}</span>
                   <button
@@ -592,10 +582,8 @@ export const SettingsView: React.FC = () => {
       {section === 'aspetto' && (
         <section className="sec space-y-5">
           <div>
-            <p className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-              Tema
-            </p>
-            <div className="flex flex-wrap gap-x-6">
+            <p className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">Tema</p>
+            <div className="flex flex-wrap gap-2">
               {(
                 [
                   {
@@ -733,10 +721,7 @@ export const SettingsView: React.FC = () => {
             </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
               <div className="md:col-span-8">
-                <label
-                  htmlFor="gdrive-client-id"
-                  className="hint block"
-                >
+                <label htmlFor="gdrive-client-id" className="hint block">
                   Google OAuth Client ID (Applicazione Web)
                 </label>
                 <input
@@ -776,16 +761,25 @@ export const SettingsView: React.FC = () => {
               </summary>
               <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-slate-600 dark:text-slate-300">
                 <li>
-                  Apri <strong>console.cloud.google.com</strong> e crea un nuovo progetto (es. <em>Gestione Stipendio</em>).
+                  Apri <strong>console.cloud.google.com</strong> e crea un nuovo progetto (es.{' '}
+                  <em>Gestione Stipendio</em>).
                 </li>
                 <li>
-                  Vai su <strong>API e servizi → Libreria</strong>, cerca <strong>Google Drive API</strong> e clicca <strong>Abilita</strong>.
+                  Vai su <strong>API e servizi → Libreria</strong>, cerca{' '}
+                  <strong>Google Drive API</strong> e clicca <strong>Abilita</strong>.
                 </li>
                 <li>
-                  Vai su <strong>Google Auth Platform → Pubblico / Schermata consenso OAuth</strong>, scegli <em>Esterno</em> (in modalità Test) e aggiungi la tua email Gmail tra gli <strong>Utenti di test</strong>.
+                  Vai su <strong>Google Auth Platform → Pubblico / Schermata consenso OAuth</strong>
+                  , scegli <em>Esterno</em> (in modalità Test) e aggiungi la tua email Gmail tra gli{' '}
+                  <strong>Utenti di test</strong>.
                 </li>
                 <li>
-                  Vai su <strong>Client → Crea client</strong> → Tipo: <strong>Applicazione web</strong> → in <em>Origini JavaScript autorizzate</em> incolla <code>{currentOrigin || 'https://gestione-stipendio9929.vercel.app'}</code> → copia il <strong>Client ID</strong> e incollalo qui sopra (oppure in Vercel come variabile <code>VITE_GOOGLE_CLIENT_ID</code>).
+                  Vai su <strong>Client → Crea client</strong> → Tipo:{' '}
+                  <strong>Applicazione web</strong> → in <em>Origini JavaScript autorizzate</em>{' '}
+                  incolla{' '}
+                  <code>{currentOrigin || 'https://gestione-stipendio9929.vercel.app'}</code> →
+                  copia il <strong>Client ID</strong> e incollalo qui sopra (oppure in Vercel come
+                  variabile <code>VITE_GOOGLE_CLIENT_ID</code>).
                 </li>
               </ol>
             </details>
@@ -805,6 +799,12 @@ export const SettingsView: React.FC = () => {
           </section>
         </>
       )}
+
+      <CategoryLookDialog
+        category={state.categories.find((c) => c.id === lookId) ?? null}
+        onChange={(patch) => lookId && updateCategory(lookId, patch)}
+        onClose={() => setLookId(null)}
+      />
 
       {/* Excel Preview Modal */}
       <ModalDialog
@@ -837,14 +837,16 @@ export const SettingsView: React.FC = () => {
             </ul>
             <div className="space-y-1.5 text-sm">
               <p>
-                <strong>Mesi sostituiti:</strong> {listMonths(Object.keys(excelPreview.state.months))}.
-                I {countMovements(state, Object.keys(excelPreview.state.months))} movimenti attuali di
-                questi mesi, comprese le modifiche fatte nell&apos;app, verranno rimpiazzati da quelli
-                del file.
+                <strong>Mesi sostituiti:</strong>{' '}
+                {listMonths(Object.keys(excelPreview.state.months))}. I{' '}
+                {countMovements(state, Object.keys(excelPreview.state.months))} movimenti attuali di
+                questi mesi, comprese le modifiche fatte nell&apos;app, verranno rimpiazzati da
+                quelli del file.
               </p>
               <p>
                 <strong>Mesi conservati:</strong>{' '}
-                {listMonths(Object.keys(state.months).filter((k) => !excelPreview.state.months[k]))}.
+                {listMonths(Object.keys(state.months).filter((k) => !excelPreview.state.months[k]))}
+                .
               </p>
             </div>
             <button
@@ -855,11 +857,7 @@ export const SettingsView: React.FC = () => {
               Scarica prima una copia dei dati attuali
             </button>
             <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setExcelPreview(null)}
-                className="btn-2"
-              >
+              <button type="button" onClick={() => setExcelPreview(null)} className="btn-2">
                 Annulla
               </button>
               <button
@@ -867,7 +865,7 @@ export const SettingsView: React.FC = () => {
                 onClick={() => {
                   const done = replaceState(
                     mergeExcelImport(state, excelPreview.state),
-                    'Prima di importare un Excel'
+                    'Prima di importare un Excel',
                   );
                   setExcelPreview(null);
                   reportReplace(done, 'Excel importato: aggiornati solo i mesi presenti nel file.');

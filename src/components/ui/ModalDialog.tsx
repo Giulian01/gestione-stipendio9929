@@ -87,7 +87,7 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
       ref={dialogRef}
       aria-labelledby={titleId}
       {...({ closedby: 'any' } as Record<string, string>)}
-      className={`m-auto w-[calc(100%-1.5rem)] ${maxWidthClass} max-sm:mb-0 max-sm:w-full max-sm:max-w-none rounded-md max-sm:rounded-b-none bg-[var(--bg)] p-0 text-[var(--ink)] open:flex open:flex-col max-h-[90dvh] dark:border dark:border-slate-800`}
+      className={`m-auto w-[calc(100%-1.5rem)] ${maxWidthClass} max-sm:mb-0 max-sm:w-full max-sm:max-w-none rounded-[1.25rem] max-sm:rounded-b-none bg-[var(--card)] p-0 text-[var(--ink)] open:flex open:flex-col max-h-[90dvh]`}
     >
       <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-2">
         <div>

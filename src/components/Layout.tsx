@@ -1,4 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  CalendarDays,
+  ChartColumn,
+  House,
+  Plus,
+  Repeat,
+  Settings2,
+  type LucideIcon,
+} from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { useColorScheme } from '../hooks/useColorScheme';
 import { formatCurrency } from '../utils/formatters';
@@ -17,12 +26,12 @@ interface LayoutProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: Array<{ id: AppTab; label: string; shortLabel: string }> = [
-  { id: 'dashboard', label: 'Home', shortLabel: 'Home' },
-  { id: 'month', label: 'Mese', shortLabel: 'Mese' },
-  { id: 'analysis', label: 'Analisi', shortLabel: 'Analisi' },
-  { id: 'recurring', label: 'Fisse e debiti', shortLabel: 'Fisse' },
-  { id: 'settings', label: 'Opzioni', shortLabel: 'Opzioni' },
+const NAV_ITEMS: Array<{ id: AppTab; label: string; shortLabel: string; Icon: LucideIcon }> = [
+  { id: 'dashboard', label: 'Home', shortLabel: 'Home', Icon: House },
+  { id: 'month', label: 'Mese', shortLabel: 'Mese', Icon: CalendarDays },
+  { id: 'analysis', label: 'Analisi', shortLabel: 'Analisi', Icon: ChartColumn },
+  { id: 'recurring', label: 'Fisse e debiti', shortLabel: 'Fisse', Icon: Repeat },
+  { id: 'settings', label: 'Opzioni', shortLabel: 'Opzioni', Icon: Settings2 },
 ];
 
 const DRIVE_LABEL: Record<string, string> = {
@@ -33,12 +42,6 @@ const DRIVE_LABEL: Record<string, string> = {
   error: 'Drive: errore',
   paused: 'Ricollega Drive',
 };
-
-const PLUS = (
-  <svg viewBox="0 0 24 24" className="h-7 w-7 text-[var(--accent)]" aria-hidden="true">
-    <path d="M12 4v16M4 12h16" stroke="currentColor" strokeWidth="2" fill="none" />
-  </svg>
-);
 
 export const Layout: React.FC<LayoutProps> = ({
   activeTab,
@@ -118,31 +121,37 @@ export const Layout: React.FC<LayoutProps> = ({
   return (
     <div className="min-h-dvh">
       {/* Computer: colonna laterale */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-[var(--line)] bg-[var(--bg)] px-7 py-8 md:flex">
-        <p className="text-lg font-medium tracking-tight">Stipendio</p>
-        <nav aria-label="Navigazione principale" className="mt-10 flex flex-1 flex-col items-start gap-1">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-[var(--card)] px-4 py-6 md:flex">
+        <p className="px-3 text-xl font-bold tracking-tight">Stipendio</p>
+        <nav aria-label="Navigazione principale" className="mt-7 flex flex-1 flex-col gap-1">
           {NAV_ITEMS.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => onSelectTab(item.id)}
               aria-current={activeTab === item.id ? 'page' : undefined}
-              className="opt"
+              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left font-medium ${
+                activeTab === item.id
+                  ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                  : 'text-[var(--dim)] hover:bg-[var(--well)] hover:text-[var(--ink)]'
+              }`}
             >
+              <item.Icon className="h-5 w-5" aria-hidden="true" />
               {item.label}
             </button>
           ))}
         </nav>
-        <p className="hint">{state.settings.mostraLiquiditaNetta ? 'Saldo senza i debiti' : 'Saldo'}</p>
-        <p className="mb-5 text-lg tabular-nums">{formatCurrency(displayLiquidity)}</p>
+        <p className="hint px-3">{state.settings.mostraLiquiditaNetta ? 'Saldo senza i debiti' : 'Saldo'}</p>
+        <p className="mb-4 px-3 text-xl font-bold tabular-nums">{formatCurrency(displayLiquidity)}</p>
         <button type="button" onClick={onOpenQuickAdd} className="btn w-full">
+          <Plus className="h-5 w-5" aria-hidden="true" />
           Nuova spesa
         </button>
       </aside>
 
       <div className="md:pl-60">
-        <header className="sticky top-0 z-20 bg-[var(--bg)] px-5 pt-[env(safe-area-inset-top,0px)] sm:px-8">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 text-sm text-slate-500 dark:text-slate-400">
+        <header className="sticky top-0 z-20 bg-[var(--bg)] px-4 pt-[env(safe-area-inset-top,0px)] sm:px-6">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-1 text-sm text-slate-500 dark:text-slate-400">
             <p className="first-letter:uppercase">{today}</p>
             <div className="flex items-center gap-4">
               {installPrompt && (
@@ -172,7 +181,7 @@ export const Layout: React.FC<LayoutProps> = ({
 
           {/* Keyword Rule Learning Banner */}
           {pendingKeywordSuggestion && (
-            <div className="mx-auto max-w-6xl border-t border-[var(--line)] py-3 text-sm">
+            <div className="mx-auto mb-3 max-w-6xl rounded-2xl bg-[var(--card)] p-4 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span>
@@ -211,10 +220,10 @@ export const Layout: React.FC<LayoutProps> = ({
           )}
         </header>
 
-        <main className="mx-auto max-w-6xl px-5 pt-3 pb-36 sm:px-8 md:pb-16">
+        <main className="px-3 pt-1 pb-40 sm:px-6 md:pb-10">
           <div
             key={activeTab}
-            className="view-enter"
+            className="view-enter mx-auto max-w-6xl"
             style={{ '--from': `${from.current * 1.5}rem` } as React.CSSProperties}
           >
             {children}
@@ -225,13 +234,13 @@ export const Layout: React.FC<LayoutProps> = ({
       {pendingUndo && (
         <div
           role="status"
-          className="fixed inset-x-5 bottom-28 z-40 flex items-center justify-between gap-3 bg-[var(--ink)] px-4 py-1.5 text-[var(--bg)] md:right-8 md:bottom-8 md:left-auto md:w-96"
+          className="fixed inset-x-3 bottom-36 z-40 flex items-center justify-between gap-3 rounded-2xl bg-[var(--ink)] px-4 py-1.5 text-[var(--bg)] md:right-8 md:bottom-8 md:left-auto md:w-96"
         >
           <span className="min-w-0 truncate">{pendingUndo.label}</span>
           <button
             type="button"
             onClick={undoDelete}
-            className="link min-h-11 shrink-0"
+            className="min-h-11 shrink-0 font-semibold underline underline-offset-4"
           >
             Annulla
           </button>
@@ -240,30 +249,29 @@ export const Layout: React.FC<LayoutProps> = ({
 
       {/* Telefono: la domanda di ogni giorno sempre a portata di pollice */}
       <div
-        className="fixed inset-x-0 bottom-0 z-30 bg-[var(--bg)] px-5 md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 rounded-t-[1.25rem] bg-[var(--card)] px-3 pt-3 shadow-[0_-2px_12px_rgb(0_0_0/0.08)] md:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         <button
           type="button"
           onClick={onOpenQuickAdd}
-          className="flex min-h-14 w-full items-center justify-between border-t border-[var(--ink)] text-left text-[1.0625rem]"
+          className="btn min-h-13! w-full justify-between! text-[1.0625rem]!"
         >
           Quanto hai speso?
-          {PLUS}
+          <Plus className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
         </button>
-        <nav aria-label="Navigazione" className="-mx-1 flex justify-between">
+        <nav aria-label="Navigazione" className="mt-1 grid grid-cols-5">
           {NAV_ITEMS.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => onSelectTab(item.id)}
               aria-current={activeTab === item.id ? 'page' : undefined}
-              className={`min-h-12 px-1 text-[0.9375rem] ${
-                activeTab === item.id
-                  ? 'font-medium text-[var(--accent)]'
-                  : 'text-slate-500 dark:text-slate-400'
+              className={`flex min-h-14 flex-col items-center justify-center gap-1 text-[0.8125rem] ${
+                activeTab === item.id ? 'font-bold text-[var(--accent)]' : 'text-[var(--dim)]'
               }`}
             >
+              <item.Icon className="h-5.5 w-5.5" strokeWidth={activeTab === item.id ? 2.4 : 1.9} aria-hidden="true" />
               {item.shortLabel}
             </button>
           ))}

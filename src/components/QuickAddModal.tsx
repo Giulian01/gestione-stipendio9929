@@ -8,6 +8,7 @@ import type { FrequentExpense } from '../utils/frequentExpenses';
 import { formatDayLabel, MONTH_NAMES_IT } from '../utils/formatters';
 import { BudgetHint } from './BudgetHint';
 import { FrequentExpenses } from './FrequentExpenses';
+import { CategoryIcon } from './ui/CategoryIcon';
 import { ModalDialog } from './ui/ModalDialog';
 
 export interface QuickAddEditTarget {
@@ -213,7 +214,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {!editTarget && (
-          <div className="flex gap-6">
+          <div className="flex gap-2">
             {(['uscita', 'entrata'] as const).map((m) => (
               <button
                 key={m}
@@ -250,9 +251,9 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                   setImportoStr(val);
                 }
               }}
-              className="bare h-20 w-full min-w-0 bg-transparent text-6xl font-light tracking-[-0.045em] tabular-nums outline-none placeholder:text-slate-300 dark:placeholder:text-slate-700"
+              className="bare h-20 w-full min-w-0 bg-transparent text-6xl font-bold tracking-[-0.045em] tabular-nums outline-none placeholder:text-slate-300 dark:placeholder:text-slate-700"
             />
-            <span className="text-3xl font-light text-slate-500 dark:text-slate-400">€</span>
+            <span className="text-3xl font-bold text-slate-500 dark:text-slate-400">€</span>
           </div>
         </div>
 
@@ -283,16 +284,17 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
             <legend className="hint">
               Categoria
             </legend>
-            <div className="flex flex-wrap gap-x-5">
+            <div className="mt-1 grid grid-cols-4 gap-1.5 sm:grid-cols-5">
               {state.categories.map((cat) => (
                 <button
                   key={cat.id}
                   type="button"
                   onClick={() => handleCategoryTap(cat.nome)}
                   aria-pressed={cat.nome === effectivePreviewCategory}
-                  className="opt"
+                  className="flex min-w-0 flex-col items-center gap-1 rounded-2xl border-2 border-transparent py-2 text-center text-[0.8125rem] leading-tight tracking-tight hyphens-auto hover:bg-[var(--well)] aria-pressed:border-[var(--accent)] aria-pressed:bg-[var(--well)] aria-pressed:font-semibold"
                 >
-                  {cat.nome}
+                  <CategoryIcon name={cat.nome} />
+                  <span className="line-clamp-2 w-full">{cat.nome}</span>
                 </button>
               ))}
             </div>
@@ -369,7 +371,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                 <span className="hint block">
                   Tipo di spesa
                 </span>
-                <div className="flex gap-6">
+                <div className="flex gap-2">
                   {(['ORDINARIA', 'X', 'SI'] as const).map((t) => (
                     <button
                       key={t}
@@ -416,7 +418,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
           </p>
         )}
 
-        <div className="sticky -bottom-4 -mx-5 -mb-4 flex items-center gap-4 bg-[var(--bg)] px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
+        <div className="sticky -bottom-4 -mx-5 -mb-4 flex items-center gap-4 bg-[var(--card)] px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
           {editTarget && (
             <button
               type="button"

@@ -1,11 +1,12 @@
 import React from 'react';
 
-/** Linea che si riempie; diventa rossa solo quando si supera il limite. */
-export const Meter: React.FC<{ label: string; percent: number; over?: boolean }> = ({
-  label,
-  percent,
-  over = false,
-}) => (
+/** Barra che si riempie; diventa rossa solo quando si supera il limite. */
+export const Meter: React.FC<{
+  label: string;
+  percent: number;
+  over?: boolean;
+  color?: string;
+}> = ({ label, percent, over = false, color }) => (
   <div
     role="progressbar"
     aria-label={label}
@@ -15,8 +16,10 @@ export const Meter: React.FC<{ label: string; percent: number; over?: boolean }>
     className="bar"
   >
     <span
-      className={over ? 'bg-rose-600! dark:bg-rose-400!' : undefined}
-      style={{ width: `${Math.max(0, Math.min(100, percent))}%` }}
+      style={{
+        width: `${Math.max(0, Math.min(100, percent))}%`,
+        background: over ? 'var(--color-rose-600)' : color,
+      }}
     />
   </div>
 );

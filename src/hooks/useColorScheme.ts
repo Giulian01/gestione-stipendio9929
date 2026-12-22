@@ -32,7 +32,7 @@ function applySchemeToDom(pref: ColorSchemePreference) {
   }
   document.documentElement.classList.toggle('dark', resolvedDark);
   const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  if (bar) bar.content = resolvedDark ? '#000000' : '#ffffff';
+  if (bar) bar.content = resolvedDark ? '#121313' : '#f0f1f1';
 }
 
 export function useColorScheme() {

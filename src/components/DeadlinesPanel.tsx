@@ -1,6 +1,7 @@
 import React from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { toLocalIsoDate } from '../utils/financeEngine';
+import { CategoryIcon } from './ui/CategoryIcon';
 import { formatCurrency, formatDayMonth } from '../utils/formatters';
 import { FREQUENZE, upcomingDeadlines } from '../utils/recurrence';
 
@@ -19,14 +20,15 @@ export const DeadlinesPanel: React.FC = () => {
   return (
     <div className="mt-8">
       <h2 className="text-lg font-medium">
-              Prossime scadenze
+        Prossime scadenze
       </h2>
       <ul className="rows mt-1">
         {deadlines.map(({ rec, date }) => {
           const days = daysTo(date);
           return (
-            <li key={rec.id} className="flex items-center justify-between gap-4 py-3">
-              <span className="min-w-0">
+            <li key={rec.id} className="flex items-center gap-3 py-2.5">
+              <CategoryIcon name={rec.categoria} />
+              <span className="min-w-0 flex-1">
                 <span className="block truncate text-[1.0625rem]">{rec.descrizione}</span>
                 <span className="hint">
                   {formatDayMonth(date)},{' '}
@@ -35,7 +37,7 @@ export const DeadlinesPanel: React.FC = () => {
                     `, ${FREQUENZE[rec.frequenza].label.toLowerCase()}`}
                 </span>
               </span>
-              <span className="shrink-0 text-[1.0625rem] tabular-nums">{formatCurrency(rec.importo)}</span>
+              <span className="shrink-0 text-[1.0625rem] font-semibold tabular-nums">{formatCurrency(rec.importo)}</span>
             </li>
           );
         })}

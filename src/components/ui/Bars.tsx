@@ -15,7 +15,7 @@ interface BarsProps {
   average?: number;
 }
 
-/** Poche barre sottili, senza griglia né legenda: si tocca quella che interessa. */
+/** Barre senza griglia né legenda: si tocca quella che interessa. */
 export const Bars: React.FC<BarsProps> = ({
   items,
   height,
@@ -32,7 +32,7 @@ export const Bars: React.FC<BarsProps> = ({
   const plot = height - LABELS;
   const y = (v: number) => 2 + ((top - v) / (top - bottom || 1)) * (plot - 4);
   const step = width / Math.max(1, items.length);
-  const bar = Math.max(3, Math.min(14, step * 0.4));
+  const bar = Math.max(4, Math.min(34, step * 0.6));
 
   return (
     <div ref={ref} className="scrub-box relative" style={{ height }}>
@@ -49,7 +49,8 @@ export const Bars: React.FC<BarsProps> = ({
                   y={item.value >= 0 ? y(0) - size : y(0)}
                   width={bar}
                   height={size}
-                  fill={selected === i ? 'var(--accent)' : 'var(--ink)'}
+                  fill="var(--accent)"
+                  rx={Math.min(bar / 2, 5)}
                   opacity={on ? 1 : 0.3}
                   className="transition-opacity"
                 />

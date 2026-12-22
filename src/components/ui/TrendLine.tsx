@@ -65,7 +65,7 @@ export const TrendLine: React.FC<TrendLineProps> = ({
             cy={y(values[shown] ?? 0)}
             r={6.5}
             fill="var(--accent)"
-            stroke="var(--bg)"
+            stroke="var(--card)"
             strokeWidth={3}
           />
           {ticks.map((t) => (

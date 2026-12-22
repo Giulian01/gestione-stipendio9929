@@ -69,7 +69,7 @@ export const ReminderSettings: React.FC = () => {
         <p id="reminder-days" className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
           Quanto prima avvisarti delle scadenze
         </p>
-        <div role="group" aria-labelledby="reminder-days" className="flex flex-wrap gap-x-6">
+        <div role="group" aria-labelledby="reminder-days" className="flex flex-wrap gap-2">
           {REMINDER_DAY_OPTIONS.map((days) => (
             <button
               key={days}

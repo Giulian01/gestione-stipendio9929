@@ -15,8 +15,8 @@ export default defineConfig({
         short_name: 'Stipendio',
         description:
           'PWA per gestione entrate, spese, categorie, spese ricorrenti, investimenti e debiti',
-        theme_color: '#000000',
-        background_color: '#000000',
+        theme_color: '#121313',
+        background_color: '#121313',
         display: 'standalone',
         orientation: 'portrait-primary',
         scope: '/',
