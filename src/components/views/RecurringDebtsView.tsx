@@ -21,10 +21,12 @@ import { formatAmountInput, parseAmount } from '../../utils/amount';
 import { formatCurrency, formatDateFull, formatMonthLabel, MONTH_NAMES_IT } from '../../utils/formatters';
 import { addMonths, FREQUENZE, monthlyEquivalent } from '../../utils/recurrence';
 import { residualDebt } from '../../utils/debts';
+import { isSubscription, subscriptionChoice } from '../../utils/subscriptions';
 import { GoalsSection } from '../GoalsSection';
 import { DeadlinesPanel } from '../DeadlinesPanel';
 import { DebtProgress } from '../DebtProgress';
 import { PayDebtModal } from '../PayDebtModal';
+import { SubscriptionsSection } from '../SubscriptionsSection';
 import { CategoryBadge } from '../ui/CategoryBadge';
 import { ModalDialog } from '../ui/ModalDialog';
 
@@ -63,6 +65,8 @@ export const RecurringDebtsView: React.FC = () => {
   const [recFreq, setRecFreq] = useState<FrequenzaRicorrente>('mensile');
   const [recStart, setRecStart] = useState('');
   const [recEnd, setRecEnd] = useState('');
+  /** Assente finché non si tocca la casella: intanto decide la categoria. */
+  const [recSub, setRecSub] = useState<boolean | undefined>();
 
   // Debt Filter & Modal
   const [debtFilter, setDebtFilter] = useState<'ALL' | StatoDebito>('ALL');
@@ -112,6 +116,7 @@ export const RecurringDebtsView: React.FC = () => {
       setRecFreq(item.frequenza ?? 'mensile');
       setRecStart(item.meseInizio ?? '');
       setRecEnd(item.meseFine ?? '');
+      setRecSub(item.abbonamento);
     } else {
       setEditingRec(null);
       setRecDesc('');
@@ -122,6 +127,7 @@ export const RecurringDebtsView: React.FC = () => {
       setRecFreq('mensile');
       setRecStart('');
       setRecEnd('');
+      setRecSub(undefined);
     }
     setRecModalOpen(true);
   };
@@ -139,6 +145,7 @@ export const RecurringDebtsView: React.FC = () => {
       frequenza: recFreq,
       meseInizio: recStart || undefined,
       meseFine: recEnd || undefined,
+      abbonamento: recSub === undefined ? undefined : subscriptionChoice(recSub, recCat),
     };
     if (editingRec) {
       updateRecurring(editingRec.id, payload);
@@ -323,6 +330,11 @@ export const RecurringDebtsView: React.FC = () => {
                     {rec.meseFine && `, fino a ${formatMonthLabel(rec.meseFine)}`}
                   </span>
                   <CategoryBadge categoryName={rec.categoria} categories={state.categories} compact />
+                  {isSubscription(rec) && (
+                    <span className="shrink-0 rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300">
+                      Abbonamento
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -356,6 +368,8 @@ export const RecurringDebtsView: React.FC = () => {
           ))}
         </div>
       </section>
+
+      <SubscriptionsSection />
 
       {/* SECTION 2: DEBITI */}
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
@@ -642,6 +656,15 @@ export const RecurringDebtsView: React.FC = () => {
               className="rounded"
             />
             Attiva (includi nella generazione automatica)
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
+            <input
+              type="checkbox"
+              checked={isSubscription({ abbonamento: recSub, categoria: recCat })}
+              onChange={(e) => setRecSub(e.target.checked)}
+              className="rounded"
+            />
+            È un abbonamento
           </label>
           <div className="flex justify-end gap-2 pt-2">
             <button

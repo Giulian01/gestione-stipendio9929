@@ -141,8 +141,8 @@ export function mergeExcelImport(current: FinanceState, imported: FinanceState):
     // L'Excel non conosce frequenza, rate e pagamenti: restano quelli dell'app
     recurring: [
       ...imported.recurring.map((r) => {
-        const { frequenza, meseInizio, meseFine } = recurring.previous.get(r.id) ?? {};
-        return { ...r, frequenza, meseInizio, meseFine };
+        const { frequenza, meseInizio, meseFine, abbonamento } = recurring.previous.get(r.id) ?? {};
+        return { ...r, frequenza, meseInizio, meseFine, abbonamento };
       }),
       ...recurring.unmatched,
     ],

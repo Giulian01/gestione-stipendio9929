@@ -97,6 +97,8 @@ export interface RecurringItem {
   meseInizio?: string;
   /** Ultimo mese in cui può essere pagata (YYYY-MM). */
   meseFine?: string;
+  /** Scelta dell'utente; assente = lo decide la categoria. */
+  abbonamento?: boolean;
 }
 
 export interface DebtPayment {
