@@ -11,6 +11,7 @@ import { useFinance } from '../../context/FinanceContext';
 import type { TipologiaSpesa } from '../../types/finance';
 import {
   createEmptyMonth,
+  getCurrentMonthKey,
   getEffectiveCategory,
   getMissingRecurringForMonth,
   isInvestmentExpense,
@@ -22,6 +23,8 @@ import {
   MONTH_NAMES_IT,
   MONTH_SHORT_IT,
 } from '../../utils/formatters';
+import { parseAmount } from '../../utils/amount';
+import { AmountInput } from '../ui/AmountInput';
 import { CategoryBadge, TipologiaBadge } from '../ui/CategoryBadge';
 import { ModalDialog } from '../ui/ModalDialog';
 import type { QuickAddEditTarget } from '../QuickAddModal';
@@ -75,7 +78,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
 
   const handleSelectMonth = (year: number, month: number) => {
     const key = makeMonthKey(year, month);
-    ensureMonthOpen(year, month);
+    // Sfogliare gli altri mesi non deve modificare i dati
+    if (key === getCurrentMonthKey()) ensureMonthOpen(key);
     onSelectMonthKey(key);
   };
 
@@ -121,7 +125,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
 
   const handleAddExtra = (e: React.FormEvent) => {
     e.preventDefault();
-    const num = Number(extraAmount.replace(',', '.'));
+    const num = parseAmount(extraAmount);
     if (!Number.isFinite(num) || num === 0) return;
     addExtraIncome(selectedMonthKey, {
       descrizione: extraDesc.trim() || 'Altra entrata / rimborso',
@@ -245,16 +249,10 @@ export const MonthView: React.FC<MonthViewProps> = ({
               <label htmlFor="m-busta" className="mb-1 block text-xs text-slate-500 dark:text-slate-400">
                 Busta paga (€)
               </label>
-              <input
+              <AmountInput
                 id="m-busta"
-                type="number"
-                step="0.01"
                 value={monthData.bustaPaga}
-                onChange={(e) =>
-                  updateMonthIncome(selectedMonthKey, {
-                    bustaPaga: Number(e.target.value) || 0,
-                  })
-                }
+                onChange={(bustaPaga) => updateMonthIncome(selectedMonthKey, { bustaPaga })}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-950"
               />
             </div>
@@ -263,16 +261,10 @@ export const MonthView: React.FC<MonthViewProps> = ({
               <label htmlFor="m-paghetta" className="mb-1 block text-xs text-slate-500 dark:text-slate-400">
                 Paghetta (€)
               </label>
-              <input
+              <AmountInput
                 id="m-paghetta"
-                type="number"
-                step="0.01"
                 value={monthData.paghetta}
-                onChange={(e) =>
-                  updateMonthIncome(selectedMonthKey, {
-                    paghetta: Number(e.target.value) || 0,
-                  })
-                }
+                onChange={(paghetta) => updateMonthIncome(selectedMonthKey, { paghetta })}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-950"
               />
             </div>

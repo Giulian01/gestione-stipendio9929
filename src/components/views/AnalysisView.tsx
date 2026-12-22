@@ -15,6 +15,7 @@ import {
   computeAnnualCompoundEstimate,
   getEffectiveCategory,
   projectWealth,
+  withCurrentYear,
 } from '../../utils/financeEngine';
 import { formatCurrency, formatPercent, MONTH_SHORT_IT } from '../../utils/formatters';
 import { normalizeKey } from '../../utils/normalizer';
@@ -22,7 +23,7 @@ import { CategoryIcon } from '../ui/CategoryBadge';
 
 export const AnalysisView: React.FC = () => {
   const { state, timeline } = useFinance();
-  const [selectedYear, setSelectedYear] = useState<number>(state.settings.annoLavoro);
+  const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
   const [onlyRelevant, setOnlyRelevant] = useState<boolean>(false);
   const [descQuery, setDescQuery] = useState('');
 
@@ -175,7 +176,7 @@ export const AnalysisView: React.FC = () => {
           onChange={(e) => setSelectedYear(Number(e.target.value))}
           className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800"
         >
-          {timeline.yearsAvailable.map((y) => (
+          {withCurrentYear(timeline.yearsAvailable).map((y) => (
             <option key={y} value={y}>
               Anno {y}
             </option>

@@ -15,6 +15,7 @@ import type {
   StatoDebito,
   TipologiaSpesa,
 } from '../types/finance';
+import { parseAmount } from './amount';
 import { normalizeKey, normalizeTypo, slugifyId } from './normalizer';
 
 export const MONTH_SHEET_MAP: Record<string, number> = {
@@ -96,8 +97,7 @@ function getCellValue(ws: XLSX.WorkSheet, addr: string): unknown {
 function toNumber(val: unknown, fallback = 0): number {
   if (typeof val === 'number' && Number.isFinite(val)) return val;
   if (typeof val === 'string') {
-    const normalized = val.replace(/[€\s]/g, '').replace(',', '.');
-    const parsed = Number(normalized);
+    const parsed = parseAmount(val);
     if (Number.isFinite(parsed)) return parsed;
   }
   return fallback;

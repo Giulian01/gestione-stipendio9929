@@ -29,6 +29,7 @@ import { useFinance } from '../../context/FinanceContext';
 import {
   computeAnnualCompoundEstimate,
   getEffectiveCategory,
+  withCurrentYear,
 } from '../../utils/financeEngine';
 import {
   formatCurrency,
@@ -46,7 +47,7 @@ interface DashboardViewProps {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab }) => {
   const { state, timeline, updateSettings } = useFinance();
-  const [selectedYear, setSelectedYear] = useState<number>(state.settings.annoLavoro);
+  const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>('ALL');
 
   const yearMonths = useMemo(
@@ -67,7 +68,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab }) =
     const ricorrenti = activeSelectionMonths.reduce((a, m) => a + m.usciteRicorrenti, 0);
     const investimentiPeriodo = activeSelectionMonths.reduce((a, m) => a + m.investimentiMese, 0);
 
-    const lastInScope = activeSelectionMonths[activeSelectionMonths.length - 1];
+    // Anno senza mesi registrati: il saldo resta quello dell'ultimo mese precedente
+    const lastInScope =
+      activeSelectionMonths.at(-1) ??
+      timeline.orderedMonths.filter((m) => m.year < selectedYear).at(-1);
     const saldoFinale = lastInScope ? lastInScope.saldoFinale : state.settings.saldoInizialePrimoMese;
     const investimentiCumulati = lastInScope ? lastInScope.investimentiCumulati : 0;
     const liquiditaNetta = saldoFinale - timeline.unpaidDebtsTotal;
@@ -92,7 +96,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab }) =
       rendimentoMensile,
       rendimentoCompostoAnnuo,
     };
-  }, [activeSelectionMonths, state.settings, timeline.unpaidDebtsTotal]);
+  }, [activeSelectionMonths, selectedYear, state.settings, timeline]);
 
   const monthlyChartData = useMemo(
     () =>
@@ -186,7 +190,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab }) =
             }}
             className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           >
-            {timeline.yearsAvailable.map((y) => (
+            {withCurrentYear(timeline.yearsAvailable).map((y) => (
               <option key={y} value={y}>
                 Anno {y}
               </option>

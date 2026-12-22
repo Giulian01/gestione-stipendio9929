@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FinanceProvider, useFinance } from './context/FinanceContext';
+import { FinanceProvider } from './context/FinanceContext';
 import { Layout, type AppTab } from './components/Layout';
 import { QuickAddModal, type QuickAddEditTarget } from './components/QuickAddModal';
 import { AnalysisView } from './components/views/AnalysisView';
@@ -10,7 +10,6 @@ import { SettingsView } from './components/views/SettingsView';
 import { getCurrentMonthKey } from './utils/financeEngine';
 
 const AppContent: React.FC = () => {
-  const { ensureMonthOpen } = useFinance();
   const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
 
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>(getCurrentMonthKey);
@@ -20,8 +19,6 @@ const AppContent: React.FC = () => {
 
   const handleNavigateTab = (tab: AppTab, monthKey?: string) => {
     if (monthKey) {
-      const [y, m] = monthKey.split('-').map(Number);
-      ensureMonthOpen(y, m);
       setSelectedMonthKey(monthKey);
     }
     setActiveTab(tab);
