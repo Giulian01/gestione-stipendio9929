@@ -334,7 +334,7 @@ export const SettingsView: React.FC = () => {
         {driveSync.conflict && (
           <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
             <p className="font-semibold text-amber-800 dark:text-amber-200">
-              Trovati dati diversi su Google Drive ({formatSyncTime(driveSync.conflict.remoteUpdatedAt)}) e su questo dispositivo ({formatSyncTime(driveSync.conflict.localUpdatedAt)}). Quale versione vuoi mantenere?
+              Trovati dati diversi su Google Drive ({formatSyncTime(driveSync.conflict.remoteUpdatedAt)}) e su questo dispositivo ({formatSyncTime(driveSync.conflict.localUpdatedAt)}). Le modifiche compatibili vengono unite: per quelle in contrasto, quale versione vuoi mantenere?
             </p>
             <div className="flex flex-wrap gap-2">
               <button

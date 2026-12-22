@@ -8,6 +8,10 @@ export interface DriveSyncPayload {
   schemaVersion: number;
   updatedAt: string;
   state: FinanceState;
+  /** Identifica questa versione; assente nei file scritti dalle versioni precedenti dell'app. */
+  revision?: string;
+  /** Versioni da cui deriva, dalla più recente. */
+  history?: string[];
 }
 
 export interface DriveFileMeta {
@@ -155,7 +159,8 @@ async function driveFetch(url: string, accessToken: string, init?: RequestInit):
 
 export async function findDriveSyncFile(accessToken: string): Promise<DriveFileMeta | null> {
   const q = encodeURIComponent(`name='${SYNC_FILENAME}' and trashed=false`);
-  const url = `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name,modifiedTime,size)&pageSize=1`;
+  const url = `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name,modifiedTime,size)&orderBy=createdTime&pageSize=1`;
+  // Dal più vecchio: se due dispositivi creano il file insieme, usano poi entrambi lo stesso.
   const res = await driveFetch(url, accessToken);
   const data = (await res.json()) as { files?: DriveFileMeta[] };
   return data.files?.[0] ?? null;
@@ -166,7 +171,7 @@ export async function downloadDriveSyncFile(
   fileId: string
 ): Promise<DriveSyncPayload> {
   const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`;
-  const res = await driveFetch(url, accessToken);
+  const res = await driveFetch(url, accessToken, { cache: 'no-store' });
   const parsed = (await res.json()) as DriveSyncPayload;
   if (!parsed || !parsed.state || !parsed.state.months || !parsed.state.settings) {
     throw new Error('Il file salvato su Google Drive non ha un formato valido.');
