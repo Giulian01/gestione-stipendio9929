@@ -1,6 +1,7 @@
 // Dati inventati: non inserire qui dati personali reali.
 import { expect, test } from 'vitest';
 import type { Expense, FinanceState, MonthData } from '../types/finance';
+import { createBalanceRestart } from './balanceRestart';
 import { computeTimeline, createEmptyMonth } from './financeEngine';
 import { createReportPdf } from './pdfReport';
 import { buildReport } from './report';
@@ -37,6 +38,12 @@ test('il report annuale somma i mesi', () => {
   expect(text(report.tables[0].body[0].join(' '))).toBe('Sport 90,00 € 60,0%');
   expect(report.tables[1].foot!.map(text)).toEqual(['Totale', '1.500,00 €', '150,00 €', '0,00 €', '1.450,00 €']);
   expect(buildReport(state, timeline, '2029')).toBeNull();
+});
+
+test('mostra quanto cambia il saldo quando si riparte da un importo scelto', () => {
+  const restarted = { ...state, settings: { ...state.settings, ripartenza: createBalanceRestart(state, '2030-01-31', 700) } };
+  const report = buildReport(restarted, computeTimeline(restarted), '2030-01')!;
+  expect(report.summary.map(([l, v]) => `${l} ${text(v)}`)).toContain('Saldo reimpostato -300,00 €');
 });
 
 test('crea un file PDF', async () => {

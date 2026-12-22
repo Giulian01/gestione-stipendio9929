@@ -8,6 +8,7 @@ import type {
   RecurringItem,
 } from '../types/finance';
 import { residualDebt } from './debts';
+import { netAfterRestart, restartMonthKey, salaryAfterRestart } from './balanceRestart';
 import { normalizeKey } from './normalizer';
 import { isDueInMonth } from './recurrence';
 
@@ -114,25 +115,32 @@ export function computeTimeline(state: FinanceState): {
 } {
   const unpaidDebtsTotal = computeUnpaidDebtsTotal(state.debts);
   const tassoAnnuo = state.settings.tassoAnnuoPercent / 100;
-  const sortedKeys = Object.keys(state.months).sort();
+  const restart = state.settings.ripartenza;
+  const restartKey = restart && restartMonthKey(restart);
+  const months = { ...state.months };
+  if (restartKey && !months[restartKey]) {
+    const [year, month] = restartKey.split('-').map(Number);
+    months[restartKey] = createEmptyMonth(year, month);
+  }
+  const sortedKeys = Object.keys(months).sort();
 
   const yearsSet = new Set<number>([state.settings.annoLavoro]);
   for (const k of sortedKeys) {
-    yearsSet.add(state.months[k].year);
+    yearsSet.add(months[k].year);
   }
 
   let runningSaldo = state.settings.saldoInizialePrimoMese;
   let runningInvested = 0;
+  let restartSaldo = restart?.saldo ?? 0;
 
   const orderedMonths: ComputedMonth[] = [];
   const byKey: Record<string, ComputedMonth> = {};
 
   for (const key of sortedKeys) {
-    const m = state.months[key];
+    const m = months[key];
     const entrateAltre = m.altreEntrate.reduce((acc, item) => acc + item.importo, 0);
     const entrateTotali = m.bustaPaga + m.paghetta + entrateAltre;
     const saldoIniziale = runningSaldo;
-    const disponibilita = saldoIniziale + entrateTotali;
 
     let usciteNette = 0;
     let usciteOrdinarie = 0;
@@ -155,7 +163,20 @@ export function computeTimeline(state: FinanceState): {
       }
     }
 
-    const saldoFinale = disponibilita - usciteNette;
+    // Lo storico resta com'era; dal mese della ripartenza il saldo parte da quello inserito
+    let saldoFinale = saldoIniziale + entrateTotali - usciteNette;
+    let rettifica = 0;
+    if (restart && restartKey) {
+      const net = netAfterRestart(restart, m);
+      if (key <= restartKey) restartSaldo += net;
+      if (key >= restartKey) {
+        const restarted = key === restartKey ? restartSaldo : saldoIniziale + net;
+        const difference = restarted - saldoFinale;
+        if (Math.abs(difference) >= 0.005) rettifica = difference;
+        saldoFinale = restarted;
+      }
+    }
+    const disponibilita = saldoIniziale + rettifica + entrateTotali;
     runningSaldo = saldoFinale;
     runningInvested += investimentiMese;
 
@@ -173,6 +194,8 @@ export function computeTimeline(state: FinanceState): {
       entrateAltre,
       entrateTotali,
       saldoIniziale,
+      rettifica,
+      bustaNelSaldo: restart ? salaryAfterRestart(restart, m) : m.bustaPaga,
       disponibilita,
       usciteNette,
       usciteOrdinarie,
@@ -230,6 +253,16 @@ export function getMissingRecurringForMonth(
   });
 }
 
+/** Giorno in cui una ricorrente cade nel mese; il 31 diventa l'ultimo giorno nei mesi più corti. */
+export function getRecurringDate(
+  { year, month }: Pick<MonthData, 'year' | 'month'>,
+  rec: RecurringItem
+): string {
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const day = Math.max(1, Math.min(daysInMonth, Math.round(rec.giornoTipico || 1)));
+  return `${makeMonthKey(year, month)}-${String(day).padStart(2, '0')}`;
+}
+
 export function generateMissingRecurringForMonth(
   monthData: MonthData,
   recurring: RecurringItem[]
@@ -242,14 +275,11 @@ export function generateMissingRecurringForMonth(
     };
   }
 
-  const daysInMonth = new Date(monthData.year, monthData.month, 0).getDate();
   const newExpenses: Expense[] = missing.map((rec, idx) => {
-    const clampedDay = Math.max(1, Math.min(daysInMonth, Math.round(rec.giornoTipico || 1)));
-    const dateStr = `${monthData.year}-${String(monthData.month).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
     const isInv = rec.categoria === 'Investimenti';
     return {
       id: `exp-rec-${monthData.monthKey}-${rec.id}-${Date.now()}-${idx}`,
-      data: dateStr,
+      data: getRecurringDate(monthData, rec),
       descrizione: rec.descrizione,
       importo: rec.importo,
       tipologia: 'SI',

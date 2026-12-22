@@ -35,6 +35,8 @@ export function buildReport(
   const sum = (pick: (m: (typeof months)[number]) => number) =>
     months.reduce((total, m) => total + pick(m), 0);
   const uscite = sum((m) => m.usciteNette);
+  // Differenza introdotta quando si riparte da un saldo scelto: senza, i totali non tornerebbero
+  const rettifica = sum((m) => m.rettifica);
 
   const totals = new Map<string, number>();
   for (const m of months) {
@@ -123,6 +125,9 @@ export function buildReport(
       ['Saldo iniziale', formatCurrency(first.saldoIniziale)],
       ['Entrate', formatCurrency(sum((m) => m.entrateTotali))],
       ['Uscite', formatCurrency(uscite)],
+      ...(Math.abs(rettifica) >= 0.005
+        ? [['Saldo reimpostato', formatCurrency(rettifica)] as [string, string]]
+        : []),
       ['Saldo finale', formatCurrency(last.saldoFinale)],
       ['Investimenti cumulati', formatCurrency(last.investimentiCumulati)],
       ['Patrimonio totale', formatCurrency(last.patrimonioTotale)],
