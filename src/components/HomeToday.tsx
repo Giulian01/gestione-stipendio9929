@@ -115,7 +115,7 @@ export const HomeToday: React.FC = () => {
                 ['Stipendio non ancora arrivato', budget.bustaNonArrivata],
                 ['Debiti', showNet ? 0 : budget.debiti],
                 ['Messi da parte', budget.risparmi],
-                ['Spese fisse da registrare', budget.ricorrentiMancanti],
+                ['Spese fisse in arrivo', budget.ricorrentiMancanti],
               ] as const
             ).map(
               ([label, value]) =>
