@@ -1,9 +1,9 @@
 import React from 'react';
-import { Trash2 } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import type { DebtItem } from '../types/finance';
 import { installmentsLeft, paidAmount, residualDebt } from '../utils/debts';
 import { formatCurrency, formatDateFull } from '../utils/formatters';
+import { Meter } from './ui/Meter';
 
 /** Avanzamento di un debito pagato in più volte; non mostra nulla per i debiti semplici. */
 export const DebtProgress: React.FC<{ debt: DebtItem }> = ({ debt }) => {
@@ -16,23 +16,14 @@ export const DebtProgress: React.FC<{ debt: DebtItem }> = ({ debt }) => {
   const percent = debt.importo > 0 ? Math.min(100, (paid / debt.importo) * 100) : 0;
 
   return (
-    <div className="space-y-1.5 text-xs">
-      <div
-        role="progressbar"
-        aria-label={`Pagato di ${debt.voce}`}
-        aria-valuenow={Math.round(percent)}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
-      >
-        <div className="h-full rounded-full bg-emerald-500" style={{ width: `${percent}%` }} />
-      </div>
+    <div className="space-y-2 text-sm">
+      <Meter label={`Pagato di ${debt.voce}`} percent={percent} />
       <p className="text-slate-600 tabular-nums dark:text-slate-300">
         Pagati {formatCurrency(paid)} di {formatCurrency(debt.importo)}
         {debt.stato !== 'Saldato' && (
           <>
-            {' '}· restano <strong>{formatCurrency(residualDebt(debt))}</strong>
-            {left ? ` · ${left === 1 ? 'ultima rata' : `${left} rate`} da ${formatCurrency(debt.rata!)}` : ''}
+            , restano {formatCurrency(residualDebt(debt))}
+            {left ? `, ${left === 1 ? 'ultima rata' : `${left} rate`} da ${formatCurrency(debt.rata!)}` : ''}
           </>
         )}
       </p>
@@ -41,19 +32,19 @@ export const DebtProgress: React.FC<{ debt: DebtItem }> = ({ debt }) => {
           <summary className="cursor-pointer font-medium text-slate-600 dark:text-slate-300">
             {payments.length === 1 ? '1 pagamento' : `${payments.length} pagamenti`}
           </summary>
-          <ul className="mt-1 divide-y divide-slate-200 dark:divide-slate-700">
+          <ul className="rows mt-1">
             {payments.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3 py-1 tabular-nums">
                 <span>{formatDateFull(p.data)}</span>
-                <span className="flex items-center gap-2 font-semibold">
+                <span className="flex items-center gap-2 font-medium">
                   {formatCurrency(p.importo)}
                   <button
                     type="button"
                     onClick={() => deleteDebtPayment(debt.id, p.id)}
                     aria-label={`Elimina pagamento del ${formatDateFull(p.data)}`}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-500"
+                    className="link hint min-h-11"
                   >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Elimina
                   </button>
                 </span>
               </li>

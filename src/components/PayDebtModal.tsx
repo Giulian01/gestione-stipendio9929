@@ -5,10 +5,11 @@ import { formatAmountInput, parseAmount } from '../utils/amount';
 import { residualDebt } from '../utils/debts';
 import { getCurrentMonthKey, getSelectableMonths, toLocalIsoDate } from '../utils/financeEngine';
 import { formatCurrency, formatMonthLabel } from '../utils/formatters';
+import { tapFeedback } from '../utils/haptics';
 import { ModalDialog } from './ui/ModalDialog';
 
 const FIELD_CLASS =
-  'mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950';
+  'field mt-1 block w-full';
 
 export const PayDebtModal: React.FC<{ debt: DebtItem | null; onClose: () => void }> = ({
   debt,
@@ -18,7 +19,7 @@ export const PayDebtModal: React.FC<{ debt: DebtItem | null; onClose: () => void
     open={debt !== null}
     onClose={onClose}
     title="Registra un pagamento"
-    subtitle={debt ? `${debt.voce} · restano ${formatCurrency(residualDebt(debt))}` : undefined}
+    subtitle={debt ? `${debt.voce}, restano ${formatCurrency(residualDebt(debt))}` : undefined}
   >
     {debt && <PayDebtForm key={debt.id} debt={debt} onClose={onClose} />}
   </ModalDialog>
@@ -45,12 +46,13 @@ const PayDebtForm: React.FC<{ debt: DebtItem; onClose: () => void }> = ({ debt, 
         e.preventDefault();
         if (!valid) return;
         payDebt(debt.id, { importo, data, createExpense, monthKey, tipologia });
+        tapFeedback();
         onClose();
       }}
       className="space-y-4"
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="text-xs font-medium">
+        <label className="hint block">
           Importo pagato (€)
           <input
             type="text"
@@ -62,7 +64,7 @@ const PayDebtForm: React.FC<{ debt: DebtItem; onClose: () => void }> = ({ debt, 
             className={FIELD_CLASS}
           />
         </label>
-        <label className="text-xs font-medium">
+        <label className="hint block">
           Data
           <input
             type="date"
@@ -83,7 +85,7 @@ const PayDebtForm: React.FC<{ debt: DebtItem; onClose: () => void }> = ({ debt, 
           : 'Scrivi un importo maggiore di zero.'}
       </p>
 
-      <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-800/50">
+      <label className="flex cursor-pointer items-start gap-2.5">
         <input
           type="checkbox"
           checked={createExpense}
@@ -95,7 +97,7 @@ const PayDebtForm: React.FC<{ debt: DebtItem; onClose: () => void }> = ({ debt, 
 
       {createExpense && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="text-xs font-medium">
+          <label className="hint block">
             Mese
             <select value={monthKey} onChange={(e) => setMonthKey(e.target.value)} className={FIELD_CLASS}>
               {getSelectableMonths(state).map((key) => (
@@ -105,7 +107,7 @@ const PayDebtForm: React.FC<{ debt: DebtItem; onClose: () => void }> = ({ debt, 
               ))}
             </select>
           </label>
-          <label className="text-xs font-medium">
+          <label className="hint block">
             Tipologia
             <select
               value={tipologia}
@@ -123,14 +125,14 @@ const PayDebtForm: React.FC<{ debt: DebtItem; onClose: () => void }> = ({ debt, 
         <button
           type="button"
           onClick={onClose}
-          className="rounded-xl border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
+          className="btn-2"
         >
           Annulla
         </button>
         <button
           type="submit"
           disabled={!valid}
-          className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500 disabled:opacity-50"
+          className="btn"
         >
           Conferma pagamento
         </button>

@@ -31,6 +31,8 @@ function applySchemeToDom(pref: ColorSchemePreference) {
     document.documentElement.dataset.theme = pref;
   }
   document.documentElement.classList.toggle('dark', resolvedDark);
+  const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (bar) bar.content = resolvedDark ? '#000000' : '#ffffff';
 }
 
 export function useColorScheme() {
@@ -75,23 +77,10 @@ export function useColorScheme() {
     setPreferenceState(next);
   }, []);
 
-  // Two-state quick toggle per Modern Web Guidance:
-  // Switch to the opposite of currently rendered scheme; if that matches OS, remove stored override.
-  const toggleTheme = useCallback(() => {
-    const target: 'light' | 'dark' = resolvedScheme === 'dark' ? 'light' : 'dark';
-    const sys: 'light' | 'dark' = systemDark ? 'dark' : 'light';
-    if (target === sys) {
-      setPreference('system');
-    } else {
-      setPreference(target);
-    }
-  }, [resolvedScheme, systemDark, setPreference]);
-
   return {
     preference,
     resolvedScheme,
     systemScheme: systemDark ? ('dark' as const) : ('light' as const),
     setPreference,
-    toggleTheme,
   };
 }

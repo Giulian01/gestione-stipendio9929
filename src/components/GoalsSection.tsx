@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Edit2, PiggyBank, Plus, Trash2 } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import type { GoalItem } from '../types/finance';
 import { formatAmountInput, parseAmount } from '../utils/amount';
@@ -7,16 +6,16 @@ import { getCurrentMonthKey, toLocalIsoDate } from '../utils/financeEngine';
 import { formatCurrency, formatDateFull, formatMonthLabel } from '../utils/formatters';
 import { goalProgress, savedAmount, totalSetAside } from '../utils/goals';
 import { addMonths } from '../utils/recurrence';
+import { Hint } from './ui/Hint';
+import { Meter } from './ui/Meter';
 import { ModalDialog } from './ui/ModalDialog';
 
 const FIELD_CLASS =
-  'mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950';
+  'field mt-1 block w-full';
 const PRIMARY_CLASS =
-  'inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-500 disabled:opacity-50';
+  'btn';
 const SECONDARY_CLASS =
-  'rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800';
-const ICON_CLASS =
-  'rounded-lg p-2 text-slate-500 hover:bg-slate-200 dark:text-slate-400 dark:hover:bg-slate-700';
+  'btn-2';
 const DEADLINE_MONTHS = 60;
 
 type Dialog = { kind: 'edit'; goal?: GoalItem } | { kind: 'move'; goal: GoalItem; sign: 1 | -1 };
@@ -31,32 +30,32 @@ export const GoalsSection: React.FC = () => {
   return (
     <section
       aria-labelledby="goals-title"
-      className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900"
+      className="sec"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 id="goals-title" className="flex items-center gap-2 text-xl font-bold tracking-tight">
-            <PiggyBank className="h-5 w-5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-            Obiettivi di risparmio
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            {goals.length > 0
-              ? `Hai messo da parte ${formatCurrency(totalSetAside(goals))}. Sono ancora nel saldo, ma non in quanto puoi spendere al giorno.`
-              : "Scegli una cifra da raggiungere e metti da parte un po' alla volta."}
-          </p>
-        </div>
-        <button type="button" onClick={() => setDialog({ kind: 'edit' })} className={PRIMARY_CLASS}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Nuovo obiettivo
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="goals-title" className="ttl">
+          Obiettivi
+        </h2>
+        <button type="button" onClick={() => setDialog({ kind: 'edit' })} className="link min-h-11">
+          Aggiungi
         </button>
       </div>
-
-      {goals.length > 0 && (
-        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {goals.map((goal) => (
-            <GoalRow key={goal.id} goal={goal} onOpen={setDialog} />
-          ))}
-        </ul>
+      {goals.length > 0 ? (
+        <>
+          <p className="tabular-nums">{formatCurrency(totalSetAside(goals))} messi da parte</p>
+          <Hint id="obiettivi">
+            Sono ancora nel saldo, ma non in quanto puoi spendere al giorno.
+          </Hint>
+          <ul className="mt-5 grid grid-cols-1 gap-x-16 gap-y-8 md:grid-cols-2">
+            {goals.map((goal) => (
+              <GoalRow key={goal.id} goal={goal} onOpen={setDialog} />
+            ))}
+          </ul>
+        </>
+      ) : (
+        <Hint id="obiettivi-vuoto">
+          Scegli una cifra da raggiungere e metti da parte un po&apos; alla volta.
+        </Hint>
       )}
 
       <ModalDialog
@@ -84,80 +83,51 @@ const GoalRow: React.FC<{ goal: GoalItem; onOpen: (dialog: Dialog) => void }> = 
   goal,
   onOpen,
 }) => {
-  const { deleteGoal, deleteGoalDeposit } = useFinance();
+  const { deleteGoalDeposit } = useFinance();
   const monthKey = getCurrentMonthKey();
   const { saved, missing, perMonth, late, monthsAtPace } = goalProgress(goal, monthKey);
   const percent = Math.max(0, Math.min(100, (saved / goal.obiettivo) * 100));
 
   return (
-    <li className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <strong className="block truncate text-sm">{goal.nome}</strong>
-          <span className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
-            {formatCurrency(saved)} di {formatCurrency(goal.obiettivo)}
-          </span>
-        </div>
-        <div className="flex shrink-0">
-          <button
-            type="button"
-            aria-label={`Modifica obiettivo ${goal.nome}`}
-            onClick={() => onOpen({ kind: 'edit', goal })}
-            className={ICON_CLASS}
-          >
-            <Edit2 className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label={`Elimina obiettivo ${goal.nome}`}
-            onClick={() => deleteGoal(goal.id)}
-            className={ICON_CLASS}
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
+    <li>
+      <div className="mb-2 flex items-baseline justify-between gap-4">
+        <span className="min-w-0 truncate text-[1.0625rem]">{goal.nome}</span>
+        <span className="shrink-0 tabular-nums">
+          {formatCurrency(saved)}{' '}
+          <span className="hint">di {formatCurrency(goal.obiettivo)}</span>
+        </span>
       </div>
+      <Meter label={`Obiettivo ${goal.nome}`} percent={percent} />
 
-      <div
-        role="progressbar"
-        aria-label={`Obiettivo ${goal.nome}`}
-        aria-valuenow={Math.round(percent)}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
-      >
-        <div className="h-full rounded-full bg-sky-600" style={{ width: `${percent}%` }} />
-      </div>
-
-      <div className="mt-2 space-y-0.5 text-xs text-slate-600 tabular-nums dark:text-slate-300">
+      <div className="hint mt-2 tabular-nums">
         {missing === 0 ? (
-          <p className="font-semibold text-emerald-700 dark:text-emerald-300">
+          <p className="text-emerald-700 dark:text-emerald-400">
             Obiettivo raggiunto. Quando usi il denaro, elimina l&apos;obiettivo.
           </p>
         ) : (
           <>
             {goal.scadenza && (
-              <p className={late ? 'font-semibold text-rose-600 dark:text-rose-400' : undefined}>
+              <p className={late ? 'font-medium text-rose-600 dark:text-rose-400' : undefined}>
                 {late
                   ? `Scadenza passata (${formatMonthLabel(goal.scadenza)}): mancano ${formatCurrency(missing)}`
-                  : `Entro ${formatMonthLabel(goal.scadenza)}: servono ${formatCurrency(perMonth ?? 0)} al mese`}
+                  : `Entro ${formatMonthLabel(goal.scadenza).toLowerCase()}: servono ${formatCurrency(perMonth ?? 0)} al mese`}
               </p>
             )}
             <p>
               {monthsAtPace !== null
-                ? `A questo ritmo lo raggiungi a ${formatMonthLabel(addMonths(monthKey, monthsAtPace))}`
+                ? `A questo ritmo lo raggiungi a ${formatMonthLabel(addMonths(monthKey, monthsAtPace)).toLowerCase()}`
                 : `Mancano ${formatCurrency(missing)}`}
             </p>
           </>
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="flex flex-wrap">
         {missing > 0 && (
           <button
             type="button"
             onClick={() => onOpen({ kind: 'move', goal, sign: 1 })}
-            className={PRIMARY_CLASS}
+            className={SECONDARY_CLASS}
           >
             Metti da parte
           </button>
@@ -171,27 +141,35 @@ const GoalRow: React.FC<{ goal: GoalItem; onOpen: (dialog: Dialog) => void }> = 
             Riprendi
           </button>
         )}
+        <button
+          type="button"
+          aria-label={`Modifica obiettivo ${goal.nome}`}
+          onClick={() => onOpen({ kind: 'edit', goal })}
+          className={SECONDARY_CLASS}
+        >
+          Modifica
+        </button>
       </div>
 
       {goal.versamenti.length > 0 && (
-        <details className="mt-2 text-xs">
+        <details className="text-sm">
           <summary className="cursor-pointer text-slate-500 dark:text-slate-400">
             Movimenti ({goal.versamenti.length})
           </summary>
-          <ul className="mt-1 divide-y divide-slate-200 dark:divide-slate-700">
+          <ul className="rows mt-1">
             {[...goal.versamenti]
               .sort((a, b) => b.data.localeCompare(a.data))
               .map((v) => (
                 <li key={v.id} className="flex items-center justify-between gap-2 tabular-nums">
                   <span>{formatDateFull(v.data)}</span>
-                  <span className="ml-auto font-semibold">{formatCurrency(v.importo)}</span>
+                  <span className="ml-auto font-medium">{formatCurrency(v.importo)}</span>
                   <button
                     type="button"
                     aria-label={`Elimina movimento del ${formatDateFull(v.data)}`}
                     onClick={() => deleteGoalDeposit(goal.id, v.id)}
-                    className={ICON_CLASS}
+                    className="link hint min-h-11"
                   >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Elimina
                   </button>
                 </li>
               ))}
@@ -203,7 +181,7 @@ const GoalRow: React.FC<{ goal: GoalItem; onOpen: (dialog: Dialog) => void }> = 
 };
 
 export const GoalForm: React.FC<{ goal?: GoalItem; onClose: () => void }> = ({ goal, onClose }) => {
-  const { addGoal, updateGoal } = useFinance();
+  const { addGoal, updateGoal, deleteGoal } = useFinance();
   const [nome, setNome] = useState(goal?.nome ?? '');
   const [amount, setAmount] = useState(goal ? formatAmountInput(goal.obiettivo) : '');
   const [scadenza, setScadenza] = useState(goal?.scadenza ?? '');
@@ -225,7 +203,7 @@ export const GoalForm: React.FC<{ goal?: GoalItem; onClose: () => void }> = ({ g
       }}
       className="space-y-4"
     >
-      <label className="block text-xs font-medium">
+      <label className="hint block">
         Per cosa risparmi?
         <input
           type="text"
@@ -237,7 +215,7 @@ export const GoalForm: React.FC<{ goal?: GoalItem; onClose: () => void }> = ({ g
           className={FIELD_CLASS}
         />
       </label>
-      <label className="block text-xs font-medium">
+      <label className="hint block">
         Quanto vuoi raggiungere (€)
         <input
           type="text"
@@ -248,7 +226,7 @@ export const GoalForm: React.FC<{ goal?: GoalItem; onClose: () => void }> = ({ g
           className={FIELD_CLASS}
         />
       </label>
-      <label className="block text-xs font-medium">
+      <label className="hint block">
         Entro quando
         <select value={scadenza} onChange={(e) => setScadenza(e.target.value)} className={FIELD_CLASS}>
           <option value="">Senza scadenza</option>
@@ -259,7 +237,21 @@ export const GoalForm: React.FC<{ goal?: GoalItem; onClose: () => void }> = ({ g
           ))}
         </select>
       </label>
-      <div className="flex justify-end">
+      <div className="flex items-center justify-between">
+        {goal ? (
+          <button
+            type="button"
+            onClick={() => {
+              deleteGoal(goal.id);
+              onClose();
+            }}
+            className="btn-2 text-rose-600 dark:text-rose-400"
+          >
+            Elimina
+          </button>
+        ) : (
+          <span />
+        )}
         <button type="submit" disabled={!valid} className={PRIMARY_CLASS}>
           Salva obiettivo
         </button>
@@ -292,7 +284,7 @@ const DepositForm: React.FC<{ goal: GoalItem; sign: 1 | -1; onClose: () => void 
       }}
       className="space-y-4"
     >
-      <label className="block text-xs font-medium">
+      <label className="hint block">
         Importo (€)
         <input
           type="text"
@@ -304,7 +296,7 @@ const DepositForm: React.FC<{ goal: GoalItem; sign: 1 | -1; onClose: () => void 
           className={FIELD_CLASS}
         />
       </label>
-      <label className="block text-xs font-medium">
+      <label className="hint block">
         Data
         <input
           type="date"

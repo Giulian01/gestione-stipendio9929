@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Edit2, Trash2 } from 'lucide-react';
+import { tapFeedback } from '../../utils/haptics';
 
 const TRIGGER_PX = 90;
 const START_PX = 10;
@@ -20,20 +20,25 @@ export const SwipeRow: React.FC<{
   };
 
   return (
-    <div className="relative overflow-hidden rounded-xl">
+    <div className="relative overflow-hidden">
       {offset !== 0 && (
         <div
           aria-hidden="true"
-          className={`absolute inset-0 flex items-center gap-2 px-4 text-sm font-semibold text-white transition-opacity ${
-            offset > 0 ? 'bg-indigo-600' : 'flex-row-reverse bg-rose-600'
-          } ${Math.abs(offset) >= TRIGGER_PX ? '' : 'opacity-60'}`}
+          className={`absolute inset-0 flex items-center transition-colors ${
+            offset > 0 ? '' : 'justify-end'
+          } ${
+            Math.abs(offset) < TRIGGER_PX
+              ? 'text-slate-400'
+              : offset > 0
+                ? 'text-[var(--accent)]'
+                : 'text-rose-600 dark:text-rose-400'
+          }`}
         >
-          {offset > 0 ? <Edit2 className="h-5 w-5" /> : <Trash2 className="h-5 w-5" />}
           {offset > 0 ? 'Modifica' : 'Elimina'}
         </div>
       )}
       <div
-        className={`relative touch-pan-y bg-white dark:bg-slate-900 ${
+        className={`relative touch-pan-y bg-[var(--bg)] ${
           offset === 0 ? 'transition-transform duration-200' : ''
         }`}
         style={offset === 0 ? undefined : { transform: `translateX(${offset}px)` }}
@@ -47,6 +52,8 @@ export const SwipeRow: React.FC<{
           const dx = e.clientX - start.current.x;
           if (!moved.current && Math.abs(dx) < START_PX) return;
           moved.current = true;
+          // Il colpetto avvisa che alzando il dito l'azione parte
+          if (Math.abs(offset) < TRIGGER_PX && Math.abs(dx) >= TRIGGER_PX) tapFeedback();
           setOffset(dx);
         }}
         onPointerUp={(e) => {

@@ -1,13 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import {
-  CheckCircle2,
-  Edit2,
-  Plus,
-  RefreshCw,
-  Repeat,
-  ShieldAlert,
-  Trash2,
-} from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import type { DebtItem, FrequenzaRicorrente, RecurringItem, StatoDebito } from '../../types/finance';
 import {
@@ -27,8 +18,10 @@ import { DeadlinesPanel } from '../DeadlinesPanel';
 import { DebtProgress } from '../DebtProgress';
 import { PayDebtModal } from '../PayDebtModal';
 import { SubscriptionsSection } from '../SubscriptionsSection';
-import { CategoryBadge } from '../ui/CategoryBadge';
+import { Hint } from '../ui/Hint';
+import { RollingAmount } from '../ui/RollingAmount';
 import { ModalDialog } from '../ui/ModalDialog';
+import { SwipeRow } from '../ui/SwipeRow';
 
 /** Mesi da `from` a `to` rispetto a quello corrente, più quello già scelto. */
 function monthChoices(from: number, to: number, selected: string): string[] {
@@ -223,147 +216,88 @@ export const RecurringDebtsView: React.FC = () => {
   const latestMonth = timeline.orderedMonths[timeline.orderedMonths.length - 1];
   const currentSaldo = latestMonth ? latestMonth.saldoFinale : state.settings.saldoInizialePrimoMese;
 
-  return (
-    <div className="space-y-8">
-      {/* SECTION 1: SPESE FISSE */}
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <Repeat className="h-5 w-5 text-violet-500" aria-hidden="true" />
-              <h1 className="text-xl font-bold tracking-tight">Spese fisse</h1>
-            </div>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Abbonamenti e quote fisse, mensili, trimestrali o annuali. Generazione automatica senza duplicati.
-            </p>
-          </div>
+  const monthPicker = (
+    <select
+      aria-label="Mese in cui registrare le spese fisse"
+      value={genMonthKey}
+      onChange={(e) => setGenMonthKey(e.target.value)}
+      className="field"
+    >
+      {monthOptions.map((key) => (
+        <option key={key} value={key}>
+          {formatMonthLabel(key).toLowerCase()}
+        </option>
+      ))}
+    </select>
+  );
 
-          <button
-            type="button"
-            onClick={() => openRecModal()}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Nuova ricorrente
+  return (
+    <div>
+      <section className="sec">
+        <div className="flex items-baseline justify-between gap-3">
+          <h1 className="ttl">Spese fisse</h1>
+          <button type="button" onClick={() => openRecModal()} className="link min-h-11">
+            Aggiungi
           </button>
         </div>
+        <RollingAmount value={monthlyRecurringTotal} maxRem={5} className="mt-2" />
+        <p className="text-lg text-slate-500 tabular-nums dark:text-slate-400">
+          al mese in media, {formatCurrency(annualRecurringTotal)} in un anno
+        </p>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-xl bg-violet-500/10 p-3">
-            <p className="text-[11px] font-medium text-violet-700 dark:text-violet-300">
-              Media Mensile Attiva
-            </p>
-            <p className="mt-1 text-xl font-bold tabular-nums text-violet-700 dark:text-violet-300">
-              {formatCurrency(monthlyRecurringTotal)}
-            </p>
+        {missingInTarget.length > 0 || genMonthKey !== getCurrentMonthKey() ? (
+          <div className="mt-4 flex flex-wrap items-center gap-x-4">
+            <button
+              type="button"
+              onClick={handleGenerateNow}
+              disabled={missingInTarget.length === 0}
+              className="btn-2 mr-0!"
+            >
+              {missingInTarget.length === 1
+                ? 'Aggiungi quella che manca a'
+                : `Aggiungi le ${missingInTarget.length} mancanti a`}
+            </button>
+            {monthPicker}
           </div>
-          <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-800/70">
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Totale Annuo
-            </p>
-            <p className="mt-1 text-xl font-bold tabular-nums">
-              {formatCurrency(annualRecurringTotal)}
-            </p>
-          </div>
-          <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-800/70">
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Genera nel mese
-            </p>
-            <div className="mt-1.5 flex items-center gap-2">
-              <select
-                aria-label="Mese in cui generare le ricorrenti"
-                value={genMonthKey}
-                onChange={(e) => setGenMonthKey(e.target.value)}
-                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium dark:border-slate-700 dark:bg-slate-900"
-              >
-                {monthOptions.map((key) => {
-                  const [y, m] = key.split('-').map(Number);
-                  return (
-                    <option key={key} value={key}>
-                      {MONTH_NAMES_IT[m - 1]} {y}
-                    </option>
-                  );
-                })}
-              </select>
-              <button
-                type="button"
-                onClick={handleGenerateNow}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-violet-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-violet-500"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Genera ({missingInTarget.length})
-              </button>
-            </div>
-          </div>
-        </div>
-
+        ) : (
+          <p className="hint mt-4 flex flex-wrap items-center gap-x-3">
+            Tutte già registrate a {monthPicker}
+          </p>
+        )}
         {genFeedback && (
-          <p role="status" className="rounded-xl bg-emerald-500/15 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+          <p role="status" className="hint">
             {genFeedback}
           </p>
         )}
 
         <DeadlinesPanel />
 
-        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+        <h2 className="mt-8 text-lg font-medium">Tutte</h2>
+        <div className="mt-1 grid gap-x-16 lg:grid-cols-2">
           {state.recurring.map((rec) => (
-            <div
-              key={rec.id}
-              className={`flex items-center justify-between gap-3 rounded-xl border p-3 transition ${
-                rec.attiva
-                  ? 'border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40'
-                  : 'border-dashed border-slate-200 opacity-60 dark:border-slate-800'
-              }`}
-            >
-              <div className="min-w-0 space-y-1">
-                <div className="flex items-center gap-2">
-                  <p className="truncate text-sm font-semibold">{rec.descrizione}</p>
-                  {!rec.attiva && (
-                    <span className="rounded bg-slate-500/20 px-1.5 py-0.5 text-[10px] font-semibold">
-                      In pausa
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                  <span>
-                    Giorno {rec.giornoTipico} · {FREQUENZE[rec.frequenza ?? 'mensile'].label}
-                    {rec.meseFine && `, fino a ${formatMonthLabel(rec.meseFine)}`}
-                  </span>
-                  <CategoryBadge categoryName={rec.categoria} categories={state.categories} compact />
-                  {isSubscription(rec) && (
-                    <span className="shrink-0 rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300">
-                      Abbonamento
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="text-sm font-bold tabular-nums">{formatCurrency(rec.importo)}</span>
-                <button
-                  type="button"
-                  onClick={() => updateRecurring(rec.id, { attiva: !rec.attiva })}
-                  className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium hover:bg-slate-200 dark:border-slate-700 dark:hover:bg-slate-700"
-                >
-                  {rec.attiva ? 'Pausa' : 'Attiva'}
-                </button>
+            <div key={rec.id} className="min-w-0 border-t border-[var(--line)]">
+              <SwipeRow onEdit={() => openRecModal(rec)} onDelete={() => deleteRecurring(rec.id)}>
                 <button
                   type="button"
                   onClick={() => openRecModal(rec)}
-                  aria-label={`Modifica ${rec.descrizione}`}
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 dark:text-slate-400 dark:hover:bg-slate-700"
+                  className={`flex w-full items-baseline justify-between gap-4 py-3 text-left ${
+                    rec.attiva ? '' : 'text-slate-500 dark:text-slate-400'
+                  }`}
                 >
-                  <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-[1.0625rem]">{rec.descrizione}</span>
+                    <span className="hint block">
+                      {rec.attiva ? '' : 'In pausa, '}
+                      {FREQUENZE[rec.frequenza ?? 'mensile'].label.toLowerCase()}, il{' '}
+                      {rec.giornoTipico}
+                      {rec.meseFine && `, fino a ${formatMonthLabel(rec.meseFine).toLowerCase()}`}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[1.0625rem] tabular-nums">
+                    {formatCurrency(rec.importo)}
+                  </span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => deleteRecurring(rec.id)}
-                  aria-label={`Elimina ${rec.descrizione}`}
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/15 hover:text-rose-500 dark:text-slate-400"
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
+              </SwipeRow>
             </div>
           ))}
         </div>
@@ -371,157 +305,81 @@ export const RecurringDebtsView: React.FC = () => {
 
       <SubscriptionsSection />
 
-      {/* SECTION 2: DEBITI */}
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-amber-500" aria-hidden="true" />
-              <h2 className="text-xl font-bold tracking-tight">Debiti &amp; Importi da Regolare</h2>
-            </div>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Tutti gli importi con stato «Da verificare» o «Aperto» vengono sottratti dalla Liquidità Reale Netta.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => openDebtModal()}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-500"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Nuovo debito
+      <section className="sec">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="ttl">Debiti</h2>
+          <button type="button" onClick={() => openDebtModal()} className="link min-h-11">
+            Aggiungi
           </button>
         </div>
+        <Hint id="debiti" className="mt-1">
+          Quelli aperti o da verificare vengono tolti da quanto puoi spendere.
+        </Hint>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl bg-amber-500/10 p-3">
-            <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
-              Da verificare
-            </p>
-            <p className="mt-1 text-lg font-bold tabular-nums text-amber-700 dark:text-amber-300">
-              {formatCurrency(debtTotals.daVerificare)}
-            </p>
-          </div>
-          <div className="rounded-xl bg-rose-500/10 p-3">
-            <p className="text-[11px] font-medium text-rose-700 dark:text-rose-300">Aperti</p>
-            <p className="mt-1 text-lg font-bold tabular-nums text-rose-700 dark:text-rose-300">
-              {formatCurrency(debtTotals.aperti)}
-            </p>
-          </div>
-          <div className="rounded-xl bg-emerald-500/10 p-3">
-            <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-              Già pagati
-            </p>
-            <p className="mt-1 text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
-              {formatCurrency(debtTotals.saldati)}
-            </p>
-          </div>
-          <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-800/70">
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Liquidità Reale Netta
-            </p>
-            <p className="mt-1 text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-              {formatCurrency(currentSaldo - debtTotals.nonSaldati)}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {(['ALL', 'Da verificare', 'Aperto', 'Saldato'] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setDebtFilter(st)}
-              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                debtFilter === st
-                  ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
-              }`}
-            >
-              {st === 'ALL' ? 'Tutti' : st}
-            </button>
-          ))}
-        </div>
-
-        <div className="space-y-2.5">
-          {filteredDebts.map((debt) => (
-            <div
-              key={debt.id}
-              className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 sm:flex-row sm:items-center dark:border-slate-800 dark:bg-slate-800/40"
-            >
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold">{debt.voce}</span>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                      debt.stato === 'Saldato'
-                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                        : debt.stato === 'Aperto'
-                        ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                    }`}
-                  >
-                    {debt.stato}
-                  </span>
-                  {debt.data && (
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                      {formatDateFull(debt.data)}
-                    </span>
-                  )}
+        {state.debts.length > 0 && (
+          <>
+            <dl className="mt-3 max-w-lg space-y-2 tabular-nums">
+              {(
+                [
+                  ['Da pagare', debtTotals.aperti],
+                  ['Da verificare', debtTotals.daVerificare],
+                  ['Già pagati', debtTotals.saldati],
+                  ['Saldo senza i debiti', currentSaldo - debtTotals.nonSaldati],
+                ] as const
+              )
+                .filter(([label, value]) => value !== 0 || label === 'Saldo senza i debiti')
+                .map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
+                  <dd>{formatCurrency(value)}</dd>
                 </div>
-                {debt.note && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{debt.note}</p>
-                )}
-                <DebtProgress debt={debt} />
-              </div>
+              ))}
+            </dl>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="mr-2 text-base font-bold tabular-nums">
-                  {formatCurrency(debt.stato === 'Saldato' ? debt.importo : residualDebt(debt))}
-                </span>
-
-                <select
-                  aria-label={`Stato per ${debt.voce}`}
-                  value={debt.stato}
-                  onChange={(e) =>
-                    updateDebt(debt.id, { stato: e.target.value as StatoDebito })
-                  }
-                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium dark:border-slate-700 dark:bg-slate-900"
+            <div className="mt-4 flex flex-wrap gap-x-6">
+              {(['ALL', 'Da verificare', 'Aperto', 'Saldato'] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setDebtFilter(st)}
+                  aria-pressed={debtFilter === st}
+                  className="opt"
                 >
-                  <option value="Da verificare">Da verificare</option>
-                  <option value="Aperto">Aperto</option>
-                  <option value="Saldato">Saldato</option>
-                </select>
+                  {st === 'ALL' ? 'Tutti' : st}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
 
-                {debt.stato !== 'Saldato' && (
-                  <button
-                    type="button"
-                    onClick={() => setPayTarget(debt)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-500"
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Registra pagamento
-                  </button>
-                )}
-
+        <div className="rows mt-2">
+          {filteredDebts.map((debt) => (
+            <div key={debt.id} className="pb-3">
+              <SwipeRow onEdit={() => openDebtModal(debt)} onDelete={() => deleteDebt(debt.id)}>
                 <button
                   type="button"
                   onClick={() => openDebtModal(debt)}
-                  aria-label={`Modifica ${debt.voce}`}
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 dark:text-slate-400 dark:hover:bg-slate-700"
+                  className="flex w-full items-baseline justify-between gap-4 py-3 text-left"
                 >
-                  <Edit2 className="h-4 w-4" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block text-[1.0625rem]">{debt.voce}</span>
+                    <span className="hint block">
+                      {[debt.stato, debt.data && formatDateFull(debt.data), debt.note]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[1.0625rem] tabular-nums">
+                    {formatCurrency(debt.stato === 'Saldato' ? debt.importo : residualDebt(debt))}
+                  </span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => deleteDebt(debt.id)}
-                  aria-label={`Elimina ${debt.voce}`}
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/15 hover:text-rose-500 dark:text-slate-400"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </SwipeRow>
+              <DebtProgress debt={debt} />
+              {debt.stato !== 'Saldato' && (
+                <button type="button" onClick={() => setPayTarget(debt)} className="btn-2">
+                  Registra un pagamento
                 </button>
-              </div>
+              )}
             </div>
           ))}
         </div>
@@ -533,11 +391,11 @@ export const RecurringDebtsView: React.FC = () => {
       <ModalDialog
         open={recModalOpen}
         onClose={() => setRecModalOpen(false)}
-        title={editingRec ? 'Modifica spesa ricorrente' : 'Nuova spesa ricorrente'}
+        title={editingRec ? 'Modifica spesa fissa' : 'Nuova spesa fissa'}
       >
         <form onSubmit={submitRec} className="space-y-3">
           <div>
-            <label htmlFor="rec-desc" className="mb-1 block text-xs font-medium">
+            <label htmlFor="rec-desc" className="hint block">
               Descrizione
             </label>
             <input
@@ -548,12 +406,12 @@ export const RecurringDebtsView: React.FC = () => {
               value={recDesc}
               onChange={(e) => setRecDesc(e.target.value)}
               placeholder="es. Spotify, Affitto..."
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+              className="field w-full"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="rec-amt" className="mb-1 block text-xs font-medium">
+              <label htmlFor="rec-amt" className="hint block">
                 Importo (€)
               </label>
               <input
@@ -563,11 +421,11 @@ export const RecurringDebtsView: React.FC = () => {
                 required
                 value={recImporto}
                 onChange={(e) => setRecImporto(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums dark:border-slate-700 dark:bg-slate-950"
+                className="field w-full tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor="rec-day" className="mb-1 block text-xs font-medium">
+              <label htmlFor="rec-day" className="hint block">
                 Giorno tipico (1-31)
               </label>
               <input
@@ -577,19 +435,19 @@ export const RecurringDebtsView: React.FC = () => {
                 max={31}
                 value={recDay}
                 onChange={(e) => setRecDay(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="field w-full"
               />
             </div>
           </div>
           <div>
-            <label htmlFor="rec-cat" className="mb-1 block text-xs font-medium">
+            <label htmlFor="rec-cat" className="hint block">
               Categoria
             </label>
             <select
               id="rec-cat"
               value={recCat}
               onChange={(e) => setRecCat(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+              className="field w-full"
             >
               {state.categories.map((c) => (
                 <option key={c.id} value={c.nome}>
@@ -599,7 +457,7 @@ export const RecurringDebtsView: React.FC = () => {
             </select>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="text-xs font-medium">
+            <label className="hint block">
               Si ripete
               <select
                 value={recFreq}
@@ -608,7 +466,7 @@ export const RecurringDebtsView: React.FC = () => {
                   setRecFreq(freq);
                   if (freq !== 'mensile' && !recStart) setRecStart(getCurrentMonthKey());
                 }}
-                className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="field mt-1 block w-full"
               >
                 {Object.entries(FREQUENZE).map(([value, { label }]) => (
                   <option key={value} value={value}>
@@ -617,12 +475,12 @@ export const RecurringDebtsView: React.FC = () => {
                 ))}
               </select>
             </label>
-            <label className="text-xs font-medium">
+            <label className="hint block">
               {recFreq === 'mensile' ? 'Dal mese' : 'Un mese in cui si paga'}
               <select
                 value={recStart}
                 onChange={(e) => setRecStart(e.target.value)}
-                className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="field mt-1 block w-full"
               >
                 {recFreq === 'mensile' && <option value="">Sempre</option>}
                 {monthChoices(-12, 12, recStart).map((key) => (
@@ -632,12 +490,12 @@ export const RecurringDebtsView: React.FC = () => {
                 ))}
               </select>
             </label>
-            <label className="text-xs font-medium">
+            <label className="hint block">
               Fino a
               <select
                 value={recEnd}
                 onChange={(e) => setRecEnd(e.target.value)}
-                className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="field mt-1 block w-full"
               >
                 <option value="">Senza fine</option>
                 {monthChoices(0, 60, recEnd).map((key) => (
@@ -655,7 +513,7 @@ export const RecurringDebtsView: React.FC = () => {
               onChange={(e) => setRecActive(e.target.checked)}
               className="rounded"
             />
-            Attiva (includi nella generazione automatica)
+            Attiva: aggiungila da sola ogni volta
           </label>
           <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
             <input
@@ -666,17 +524,30 @@ export const RecurringDebtsView: React.FC = () => {
             />
             È un abbonamento
           </label>
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex items-center justify-between gap-2 pt-2">
+            {editingRec ? (
+              <button
+                type="button"
+                onClick={() => {
+                  deleteRecurring(editingRec.id);
+                  setRecModalOpen(false);
+                }}
+                className="btn-2 text-rose-600 dark:text-rose-400"
+              >
+                Elimina
+              </button>
+            ) : (
             <button
               type="button"
               onClick={() => setRecModalOpen(false)}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
+              className="btn-2"
             >
               Annulla
             </button>
+            )}
             <button
               type="submit"
-              className="rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500"
+              className="btn"
             >
               Salva
             </button>
@@ -692,7 +563,7 @@ export const RecurringDebtsView: React.FC = () => {
       >
         <form onSubmit={submitDebt} className="space-y-3">
           <div>
-            <label htmlFor="deb-voce" className="mb-1 block text-xs font-medium">
+            <label htmlFor="deb-voce" className="hint block">
               Voce / Creditore
             </label>
             <input
@@ -702,12 +573,12 @@ export const RecurringDebtsView: React.FC = () => {
               required
               value={debtVoce}
               onChange={(e) => setDebtVoce(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+              className="field w-full"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="deb-amt" className="mb-1 block text-xs font-medium">
+              <label htmlFor="deb-amt" className="hint block">
                 Importo (€)
               </label>
               <input
@@ -717,18 +588,18 @@ export const RecurringDebtsView: React.FC = () => {
                 required
                 value={debtImporto}
                 onChange={(e) => setDebtImporto(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums dark:border-slate-700 dark:bg-slate-950"
+                className="field w-full tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor="deb-stato" className="mb-1 block text-xs font-medium">
+              <label htmlFor="deb-stato" className="hint block">
                 Stato
               </label>
               <select
                 id="deb-stato"
                 value={debtStato}
                 onChange={(e) => setDebtStato(e.target.value as StatoDebito)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="field w-full"
               >
                 <option value="Da verificare">Da verificare</option>
                 <option value="Aperto">Aperto</option>
@@ -737,7 +608,7 @@ export const RecurringDebtsView: React.FC = () => {
             </div>
           </div>
           <div>
-            <label htmlFor="deb-rata" className="mb-1 block text-xs font-medium">
+            <label htmlFor="deb-rata" className="hint block">
               Importo di ogni rata (€, facoltativo)
             </label>
             <input
@@ -747,12 +618,12 @@ export const RecurringDebtsView: React.FC = () => {
               value={debtRata}
               onChange={(e) => setDebtRata(e.target.value)}
               placeholder="vuoto se non è a rate"
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums dark:border-slate-700 dark:bg-slate-950"
+              className="field w-full tabular-nums"
             />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="deb-date" className="mb-1 block text-xs font-medium">
+              <label htmlFor="deb-date" className="hint block">
                 Data
               </label>
               <input
@@ -760,11 +631,11 @@ export const RecurringDebtsView: React.FC = () => {
                 type="date"
                 value={debtDate}
                 onChange={(e) => setDebtDate(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="field w-full"
               />
             </div>
             <div>
-              <label htmlFor="deb-note" className="mb-1 block text-xs font-medium">
+              <label htmlFor="deb-note" className="hint block">
                 Note
               </label>
               <input
@@ -772,21 +643,34 @@ export const RecurringDebtsView: React.FC = () => {
                 type="text"
                 value={debtNote}
                 onChange={(e) => setDebtNote(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="field w-full"
               />
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex items-center justify-between gap-2 pt-2">
+            {editingDebt ? (
+              <button
+                type="button"
+                onClick={() => {
+                  deleteDebt(editingDebt.id);
+                  setDebtModalOpen(false);
+                }}
+                className="btn-2 text-rose-600 dark:text-rose-400"
+              >
+                Elimina
+              </button>
+            ) : (
             <button
               type="button"
               onClick={() => setDebtModalOpen(false)}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
+              className="btn-2"
             >
               Annulla
             </button>
+            )}
             <button
               type="submit"
-              className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-500"
+              className="btn"
             >
               Salva
             </button>

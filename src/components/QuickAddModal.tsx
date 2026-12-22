@@ -1,14 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Trash2, TrendingUp } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import type { Expense, TipologiaSpesa } from '../types/finance';
+import { tapFeedback } from '../utils/haptics';
 import { getCurrentMonthKey, getSelectableMonths, matchCategory, toLocalIsoDate } from '../utils/financeEngine';
 import { formatAmountInput, parseAmount } from '../utils/amount';
 import type { FrequentExpense } from '../utils/frequentExpenses';
 import { formatDayLabel, MONTH_NAMES_IT } from '../utils/formatters';
 import { BudgetHint } from './BudgetHint';
 import { FrequentExpenses } from './FrequentExpenses';
-import { CategoryIcon } from './ui/CategoryBadge';
 import { ModalDialog } from './ui/ModalDialog';
 
 export interface QuickAddEditTarget {
@@ -135,6 +134,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
       catManuale: item.catManuale,
       isInvestimento: false,
     });
+    tapFeedback();
     onClose();
   };
 
@@ -153,7 +153,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     mode === 'uscita' && isRefund && 'rimborso',
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -167,6 +167,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
       mode === 'uscita' ? (isRefund ? -Math.abs(cleanedAmount) : cleanedAmount) : Math.abs(cleanedAmount);
 
     ensureMonthOpen(monthKey);
+    tapFeedback();
 
     if (mode === 'entrata') {
       addExtraIncome(monthKey, {
@@ -208,22 +209,18 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     <ModalDialog
       open={open}
       onClose={onClose}
-      title={editTarget ? 'Modifica spesa' : 'Nuovo movimento'}
+      title={editTarget ? 'Modifica spesa' : mode === 'uscita' ? 'Nuova spesa' : 'Nuova entrata'}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {!editTarget && (
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+          <div className="flex gap-6">
             {(['uscita', 'entrata'] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setMode(m)}
                 aria-pressed={mode === m}
-                className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
-                  mode === m
-                    ? 'bg-white shadow-sm dark:bg-slate-950'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-                }`}
+                className="opt"
               >
                 {m === 'uscita' ? 'Spesa' : 'Entrata'}
               </button>
@@ -232,10 +229,10 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
         )}
 
         <div>
-          <label htmlFor="qa-amount" className="block text-center text-xs font-medium text-slate-600 dark:text-slate-300">
+          <label htmlFor="qa-amount" className="hint block">
             {mode === 'uscita' && isRefund ? 'Importo rimborsato' : 'Importo'}
           </label>
-          <div className="mt-1 flex items-baseline justify-center gap-1.5 border-b-2 border-slate-200 pb-1 focus-within:border-brand-500 dark:border-slate-700 dark:focus-within:border-brand-500">
+          <div className="flex items-baseline gap-2 border-b border-slate-400 focus-within:border-[var(--accent)]">
             <input
               id="qa-amount"
               type="text"
@@ -253,14 +250,14 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                   setImportoStr(val);
                 }
               }}
-              className="w-full min-w-0 bg-transparent text-center text-4xl font-bold tabular-nums outline-none placeholder:text-slate-300 dark:placeholder:text-slate-600"
+              className="h-20 w-full min-w-0 bg-transparent text-6xl font-light tracking-[-0.045em] tabular-nums outline-none placeholder:text-slate-300 dark:placeholder:text-slate-700"
             />
-            <span className="text-2xl font-semibold text-slate-500 dark:text-slate-400">€</span>
+            <span className="text-3xl font-light text-slate-500 dark:text-slate-400">€</span>
           </div>
         </div>
 
         <div>
-          <label htmlFor="qa-desc" className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+          <label htmlFor="qa-desc" className="hint block">
             Descrizione
           </label>
           <input
@@ -270,7 +267,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
             placeholder={mode === 'entrata' ? 'es. Rimborso spese, Bonus...' : 'es. Lidl, Benzina, Netflix...'}
             value={descrizione}
             onChange={(e) => setDescrizione(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            className="field w-full"
           />
           <datalist id="qa-desc-suggestions">
             {historicalDescriptions.map((d) => (
@@ -283,39 +280,21 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
 
         {mode === 'uscita' && (
           <fieldset>
-            <legend className="mb-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+            <legend className="hint">
               Categoria
-              {!catManuale && descrizione.trim() !== '' && (
-                <span className="font-normal text-slate-500 dark:text-slate-400"> · scelta in automatico</span>
-              )}
             </legend>
-            <div className="grid grid-cols-4 gap-1.5">
-              {state.categories.map((cat) => {
-                const selected = cat.nome === effectivePreviewCategory;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => handleCategoryTap(cat.nome)}
-                    aria-pressed={selected}
-                    className={`flex min-w-0 flex-col items-center gap-1 rounded-xl border-2 px-1 py-2 text-[11px] leading-tight transition ${
-                      selected
-                        ? 'font-semibold'
-                        : 'border-transparent bg-slate-50 text-slate-600 hover:bg-slate-100 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:bg-slate-800'
-                    }`}
-                    style={
-                      selected
-                        ? { borderColor: cat.colore, backgroundColor: `${cat.colore}18` }
-                        : undefined
-                    }
-                  >
-                    <span style={{ color: cat.colore }}>
-                      <CategoryIcon iconName={cat.icona} className="h-5 w-5" />
-                    </span>
-                    <span className="line-clamp-2 w-full text-center hyphens-auto">{cat.nome}</span>
-                  </button>
-                );
-              })}
+            <div className="flex flex-wrap gap-x-5">
+              {state.categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => handleCategoryTap(cat.nome)}
+                  aria-pressed={cat.nome === effectivePreviewCategory}
+                  className="opt"
+                >
+                  {cat.nome}
+                </button>
+              ))}
             </div>
             <BudgetHint
               categoryName={effectivePreviewCategory}
@@ -329,9 +308,9 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
         <details
           key={editTarget?.expense.id ?? 'nuovo'}
           open={Boolean(editTarget)}
-          className="rounded-xl border border-slate-200 px-3.5 dark:border-slate-700"
+          className="border-t border-[var(--line)]"
         >
-          <summary className="cursor-pointer py-3 text-sm font-semibold">
+          <summary className="cursor-pointer py-3 text-sm font-medium">
             Altri dettagli
             <span className="ml-1.5 text-xs font-normal text-slate-500 dark:text-slate-400">
               {detailsSummary}
@@ -340,7 +319,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
           <div className="space-y-3.5 pb-3.5">
             <div>
               <div className="mb-1 flex items-center justify-between">
-                <label htmlFor="qa-date" className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                <label htmlFor="qa-date" className="hint">
                   Data
                 </label>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
@@ -359,12 +338,12 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                 disabled={noDate}
                 value={data}
                 onChange={(e) => setData(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-brand-500 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                className="field w-full"
               />
             </div>
 
             <div>
-              <label htmlFor="qa-month" className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+              <label htmlFor="qa-month" className="hint block">
                 Mese in cui conta
               </label>
               <select
@@ -372,7 +351,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                 value={monthKey}
                 disabled={Boolean(editTarget)}
                 onChange={(e) => setMonthKey(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 disabled:opacity-60"
+                className="field w-full"
               >
                 {monthOptions.map((key) => {
                   const [y, m] = key.split('-').map(Number);
@@ -387,24 +366,17 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
 
             {mode === 'uscita' && (
               <div>
-                <span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                <span className="hint block">
                   Tipo di spesa
                 </span>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="flex gap-6">
                   {(['ORDINARIA', 'X', 'SI'] as const).map((t) => (
                     <button
                       key={t}
                       type="button"
                       onClick={() => setTipologia(t)}
-                      className={`rounded-xl border px-2 py-2 text-xs font-semibold transition ${
-                        tipologia === t
-                          ? t === 'X'
-                            ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                            : t === 'SI'
-                            ? 'border-violet-500 bg-violet-500/15 text-violet-700 dark:text-violet-300'
-                            : 'border-brand-500 bg-brand-500/15 text-brand-700 dark:text-brand-300'
-                          : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
-                      }`}
+                      aria-pressed={tipologia === t}
+                      className="opt"
                     >
                       {t === 'ORDINARIA' ? 'Ordinaria' : t === 'X' ? 'Imprevisto' : 'Fissa'}
                     </button>
@@ -431,7 +403,6 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                     onChange={(e) => handleToggleInvestimento(e.target.checked)}
                     className="h-4 w-4"
                   />
-                  <TrendingUp className="h-4 w-4 text-teal-600 dark:text-teal-400" aria-hidden="true" />
                   Investimento
                 </label>
               </div>
@@ -440,25 +411,24 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
         </details>
 
         {errorMsg && (
-          <p role="alert" className="rounded-lg bg-rose-500/15 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-300">
+          <p role="alert" className="text-rose-600 dark:text-rose-400">
             {errorMsg}
           </p>
         )}
 
-        <div className="sticky bottom-0 -mx-5 -mb-4 flex gap-2 border-t border-slate-200 bg-white px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))] dark:border-slate-800 dark:bg-slate-900">
+        <div className="sticky -bottom-4 -mx-5 -mb-4 flex items-center gap-4 bg-[var(--bg)] px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
           {editTarget && (
             <button
               type="button"
               onClick={handleDelete}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 px-4 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-500/10 dark:text-rose-400"
+              className="btn-2 text-rose-600 dark:text-rose-400"
             >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
               Elimina
             </button>
           )}
           <button
             type="submit"
-            className="flex-1 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+            className="btn flex-1"
           >
             {editTarget ? 'Salva modifiche' : mode === 'uscita' ? 'Salva spesa' : 'Salva entrata'}
           </button>

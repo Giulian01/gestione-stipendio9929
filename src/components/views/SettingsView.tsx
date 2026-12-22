@@ -1,28 +1,4 @@
 import React, { useMemo, useRef, useState } from 'react';
-import {
-  Bell,
-  Check,
-  Cloud,
-  CloudDownload,
-  CloudOff,
-  CloudUpload,
-  Copy,
-  Database,
-  Download,
-  FileSpreadsheet,
-  Monitor,
-  Moon,
-  Palette,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  SlidersHorizontal,
-  Sparkles,
-  Sun,
-  Tags,
-  Trash2,
-  Upload,
-} from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { useColorScheme, type ColorSchemePreference } from '../../hooks/useColorScheme';
 import type { FinanceState } from '../../types/finance';
@@ -30,12 +6,13 @@ import { parseExcelWorkbook } from '../../utils/excelParser';
 import { exportMovementsToCsv, matchCategory, toLocalIsoDate } from '../../utils/financeEngine';
 import { formatMonthLabel } from '../../utils/formatters';
 import { countMovements, mergeExcelImport, parseJsonBackup } from '../../utils/importState';
+import { showExplanationsAgain } from '../../utils/firstUse';
 import { readSafetyCopies } from '../../utils/safetyCopies';
 import { ReminderSettings } from '../ReminderSettings';
 import { ReportPanel } from '../ReportPanel';
 import { AccentPicker } from '../ui/AccentPicker';
 import { AmountInput } from '../ui/AmountInput';
-import { CategoryBadge } from '../ui/CategoryBadge';
+import { Hint } from '../ui/Hint';
 import { ModalDialog } from '../ui/ModalDialog';
 
 function listMonths(keys: string[]): string {
@@ -47,13 +24,12 @@ type SettingsSection = 'dati' | 'categorie' | 'avvisi' | 'aspetto' | 'avanzate';
 const SECTIONS: Array<{
   id: SettingsSection;
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'dati', label: 'Dati', icon: Database },
-  { id: 'categorie', label: 'Categorie', icon: Tags },
-  { id: 'avvisi', label: 'Avvisi', icon: Bell },
-  { id: 'aspetto', label: 'Aspetto', icon: Palette },
-  { id: 'avanzate', label: 'Avanzate', icon: SlidersHorizontal },
+  { id: 'dati', label: 'Dati' },
+  { id: 'categorie', label: 'Categorie' },
+  { id: 'avvisi', label: 'Avvisi' },
+  { id: 'aspetto', label: 'Aspetto' },
+  { id: 'avanzate', label: 'Avanzate' },
 ];
 
 export const SettingsView: React.FC = () => {
@@ -70,6 +46,7 @@ export const SettingsView: React.FC = () => {
   } = useFinance();
 
   const [section, setSection] = useState<SettingsSection>('dati');
+  const [explained, setExplained] = useState(false);
   const [copiedOrigin, setCopiedOrigin] = useState(false);
   const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
 
@@ -99,7 +76,6 @@ export const SettingsView: React.FC = () => {
   // New Category form
   const [newCatName, setNewCatName] = useState('');
   const [newCatDesc, setNewCatDesc] = useState('');
-  const [newCatColor, setNewCatColor] = useState('#6366f1');
 
   // Import/Export state
   const excelInputRef = useRef<HTMLInputElement>(null);
@@ -199,28 +175,23 @@ export const SettingsView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h1 className="text-xl font-bold tracking-tight">Impostazioni</h1>
+    <div>
+      <section className="sec">
+        <h1 className="ttl">Opzioni</h1>
         <div
           role="group"
           aria-label="Sezioni delle impostazioni"
-          className="mt-3 grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
+          className="mt-2 flex flex-wrap gap-x-5"
         >
-          {SECTIONS.map(({ id, label, icon: Icon }) => (
+          {SECTIONS.map(({ id, label }) => (
             <button
               key={id}
               type="button"
               onClick={() => setSection(id)}
               aria-pressed={section === id}
-              className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-[11px] font-semibold transition sm:flex-row sm:gap-2 sm:text-sm ${
-                section === id
-                  ? 'bg-white text-brand-700 shadow-sm dark:bg-slate-950 dark:text-brand-300'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
+              className="opt"
             >
-              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {label}
+{label}
             </button>
           ))}
         </div>
@@ -228,11 +199,7 @@ export const SettingsView: React.FC = () => {
         {statusBanner && (
           <p
             role="status"
-            className={`mt-3 rounded-xl px-3.5 py-2.5 text-xs font-medium ${
-              statusBanner.type === 'ok'
-                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
-            }`}
+            className={`mt-3 ${statusBanner.type === 'ok' ? '' : 'text-rose-600 dark:text-rose-400'}`}
           >
             {statusBanner.text}
           </p>
@@ -241,38 +208,24 @@ export const SettingsView: React.FC = () => {
 
       {section === 'dati' && (
         <>
-          <section className="space-y-4 rounded-2xl border border-indigo-500/30 bg-white p-4 shadow-xs sm:p-5 dark:bg-slate-900">
+          <section className="sec space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  {driveSync.connected ? (
-                    <Cloud className="h-5 w-5 text-emerald-500" aria-hidden="true" />
-                  ) : (
-                    <CloudOff className="h-5 w-5 text-slate-400" aria-hidden="true" />
-                  )}
-                  <h2 className="text-base font-semibold">Google Drive</h2>
+                  <h2 className="ttl">Google Drive</h2>
                 </div>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                <Hint id="drive" className="mt-1">
                   Tiene gli stessi dati su telefono e computer, in un file privato del tuo Drive.
-                </p>
+                </Hint>
               </div>
 
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-                  driveSync.status === 'synced'
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                    : driveSync.status === 'syncing' || driveSync.status === 'connecting'
-                    ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
-                    : driveSync.status === 'conflict' ||
-                      driveSync.status === 'error' ||
-                      driveSync.status === 'paused'
-                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                }`}
+                className={
+                  ['conflict', 'error', 'paused'].includes(driveSync.status)
+                    ? 'text-amber-700 dark:text-amber-300'
+                    : 'text-slate-500 dark:text-slate-400'
+                }
               >
-                {(driveSync.status === 'syncing' || driveSync.status === 'connecting') && (
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                )}
                 {driveSync.status === 'synced'
                   ? 'Sincronizzato'
                   : driveSync.status === 'syncing'
@@ -295,7 +248,7 @@ export const SettingsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSection('avanzate')}
-                  className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                  className="font-medium hover:underline"
                 >
                   Apri la configurazione
                 </button>
@@ -308,9 +261,8 @@ export const SettingsView: React.FC = () => {
                   type="button"
                   disabled={!driveSync.clientId.trim() || driveSync.status === 'connecting'}
                   onClick={() => void driveSync.connect()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                  className="btn"
                 >
-                  <Cloud className="h-4 w-4" aria-hidden="true" />
                   {driveSync.status === 'paused' ? 'Ricollega Google Drive' : 'Connetti Google Drive'}
                 </button>
               ) : (
@@ -319,31 +271,29 @@ export const SettingsView: React.FC = () => {
                     type="button"
                     disabled={driveSync.status === 'syncing'}
                     onClick={() => void driveSync.pushNow()}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-500 disabled:opacity-50"
+                    className="btn"
                   >
-                    <CloudUpload className="h-4 w-4" aria-hidden="true" />
                     Salva su Drive ora
                   </button>
                   <button
                     type="button"
                     disabled={driveSync.status === 'syncing'}
                     onClick={() => void driveSync.pullNow()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                    className="btn-2"
                   >
-                    <CloudDownload className="h-4 w-4" aria-hidden="true" />
                     Scarica da Drive
                   </button>
                   <button
                     type="button"
                     onClick={driveSync.disconnect}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-500/10 dark:text-rose-400"
+                    className="btn-2 text-rose-600 dark:text-rose-400"
                   >
                     Disconnetti
                   </button>
                 </>
               )}
 
-              <label className="ml-auto inline-flex cursor-pointer items-center gap-2 text-xs font-medium">
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2">
                 <input
                   type="checkbox"
                   checked={driveSync.autoSync}
@@ -354,33 +304,33 @@ export const SettingsView: React.FC = () => {
               </label>
             </div>
 
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Ultima sincronizzazione: <strong>{formatSyncTime(driveSync.lastSyncedAt)}</strong>
             </p>
 
             {driveSync.errorMessage && (
-              <p role="alert" className="rounded-xl bg-rose-500/15 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-300">
+              <p role="alert" className="text-rose-600 dark:text-rose-400">
                 {driveSync.errorMessage}
               </p>
             )}
 
             {driveSync.conflict && (
-              <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
-                <p className="font-semibold text-amber-800 dark:text-amber-200">
+              <div className="space-y-2 text-sm">
+                <p className="text-amber-700 dark:text-amber-300">
                   Trovati dati diversi su Google Drive ({formatSyncTime(driveSync.conflict.remoteUpdatedAt)}) e su questo dispositivo ({formatSyncTime(driveSync.conflict.localUpdatedAt)}). Le modifiche compatibili vengono unite: per quelle in contrasto, quale versione vuoi mantenere?
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => void driveSync.resolveConflict('use_remote')}
-                    className="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-500"
+                    className="btn"
                   >
                     Usa copia da Google Drive
                   </button>
                   <button
                     type="button"
                     onClick={() => void driveSync.resolveConflict('use_local')}
-                    className="rounded-lg border border-amber-600/40 bg-white px-3 py-1.5 font-semibold text-amber-800 hover:bg-amber-50 dark:bg-slate-900 dark:text-amber-200"
+                    className="btn-2"
                   >
                     Mantieni dati locali e carica su Drive
                   </button>
@@ -389,9 +339,9 @@ export const SettingsView: React.FC = () => {
             )}
           </section>
 
-          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="text-base font-semibold">Importa ed esporta</h2>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <section className="sec space-y-4">
+            <h2 className="ttl">Importa ed esporta</h2>
+            <div className="flex flex-col items-start gap-1">
               <input
                 ref={excelInputRef}
                 type="file"
@@ -410,45 +360,41 @@ export const SettingsView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => excelInputRef.current?.click()}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-brand-500"
+                className="btn"
               >
-                <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
                 Importa Excel (.xlsx)
               </button>
 
               <button
                 type="button"
                 onClick={handleExportCsv}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                className="btn-2"
               >
-                <Download className="h-4 w-4" aria-hidden="true" />
                 Esporta per Excel (CSV)
               </button>
 
               <button
                 type="button"
                 onClick={handleExportJson}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                className="btn-2"
               >
-                <Download className="h-4 w-4" aria-hidden="true" />
                 Salva una copia
               </button>
 
               <button
                 type="button"
                 onClick={() => jsonInputRef.current?.click()}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                className="btn-2"
               >
-                <Upload className="h-4 w-4" aria-hidden="true" />
                 Ripristina una copia
               </button>
             </div>
 
             <ReportPanel />
 
-            <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
-              <h3 className="text-xs font-semibold">Copie automatiche</h3>
-              <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="pt-4">
+              <h3 className="text-lg font-medium">Copie automatiche</h3>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 Salvate su questo dispositivo prima di ogni importazione o ripristino (ultime 5).
               </p>
               {safetyCopies.length === 0 ? (
@@ -458,18 +404,18 @@ export const SettingsView: React.FC = () => {
                   {safetyCopies.map((copy) => (
                     <li
                       key={copy.createdAt}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-3 py-2 text-xs dark:border-slate-800"
+                      className="flex items-center justify-between gap-3 text-sm"
                     >
                       <span>
-                        <strong>{formatSyncTime(copy.createdAt)}</strong> · {copy.reason}
-                        <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                        <strong>{formatSyncTime(copy.createdAt)}</strong>, {copy.reason}
+                        <span className="block text-xs text-slate-500 dark:text-slate-400">
                           {countMovements(copy.state)} movimenti
                         </span>
                       </span>
                       <button
                         type="button"
                         onClick={() => setJsonPreview(copy.state)}
-                        className="shrink-0 font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                        className="shrink-0 font-medium hover:underline"
                       >
                         Ripristina
                       </button>
@@ -483,10 +429,10 @@ export const SettingsView: React.FC = () => {
       )}
 
       {section === 'categorie' && (
-        <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section className="grid grid-cols-1 lg:grid-cols-12 lg:gap-x-16">
           {/* Categories */}
-          <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-5 dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="text-base font-semibold">Categorie ({state.categories.length})</h2>
+          <div className="sec space-y-3 lg:col-span-5">
+            <h2 className="ttl">Categorie ({state.categories.length})</h2>
 
             <form
               onSubmit={(e) => {
@@ -495,7 +441,7 @@ export const SettingsView: React.FC = () => {
                 addCategory({
                   nome: newCatName.trim(),
                   descrizione: newCatDesc.trim(),
-                  colore: newCatColor,
+                  colore: '#64748b',
                   icona: 'Tag',
                 });
                 setNewCatName('');
@@ -508,34 +454,26 @@ export const SettingsView: React.FC = () => {
                 placeholder="Nuova categoria"
                 value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
-                className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
-              />
-              <input
-                type="color"
-                aria-label="Colore categoria"
-                value={newCatColor}
-                onChange={(e) => setNewCatColor(e.target.value)}
-                className="h-8 w-10 cursor-pointer rounded-lg border border-slate-200 bg-transparent p-0.5 dark:border-slate-700"
+                className="field min-w-0 flex-1"
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-500"
+                className="btn"
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Aggiungi
               </button>
             </form>
 
-            <div className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
+            <div className="rows">
               {state.categories.map((cat) => (
                 <div
                   key={cat.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2 dark:border-slate-800"
+                  className="flex items-center justify-between gap-3 py-1"
                 >
                   <div className="min-w-0">
-                    <CategoryBadge categoryName={cat.nome} categories={state.categories} />
+                    <p className="truncate">{cat.nome}</p>
                     {cat.descrizione && (
-                      <p className="mt-1 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">
                         {cat.descrizione}
                       </p>
                     )}
@@ -545,9 +483,9 @@ export const SettingsView: React.FC = () => {
                       type="button"
                       onClick={() => deleteCategory(cat.id)}
                       aria-label={`Elimina categoria ${cat.nome}`}
-                      className="rounded-lg p-1 text-slate-400 hover:bg-rose-500/15 hover:text-rose-500"
+                      className="link hint min-h-11"
                     >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Elimina
                     </button>
                   )}
                 </div>
@@ -556,10 +494,10 @@ export const SettingsView: React.FC = () => {
           </div>
 
           {/* Keyword Rules */}
-          <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
+          <div className="sec space-y-3 lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-base font-semibold">
+                <h2 className="ttl">
                   Categorie automatiche ({state.keywordRules.length})
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -582,13 +520,13 @@ export const SettingsView: React.FC = () => {
                 placeholder="Parola chiave (es. esselunga)"
                 value={newKw}
                 onChange={(e) => setNewKw(e.target.value)}
-                className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950"
+                className="field min-w-0 flex-1"
               />
               <select
                 aria-label="Categoria per nuova regola"
                 value={newKwCat}
                 onChange={(e) => setNewKwCat(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950"
+                className="field"
               >
                 {state.categories.map((c) => (
                   <option key={c.id} value={c.nome}>
@@ -598,25 +536,23 @@ export const SettingsView: React.FC = () => {
               </select>
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+                className="btn"
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Aggiungi regola
               </button>
             </form>
 
             {/* Live Test Box */}
-            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-2.5 text-xs dark:bg-slate-800/50">
-              <Sparkles className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+            <div className="flex flex-wrap items-center gap-3 border-b border-slate-400">
               <input
                 type="text"
                 placeholder="Testa descrizione (es. Biglietto treno padova)..."
                 value={testDesc}
                 onChange={(e) => setTestDesc(e.target.value)}
-                className="min-w-0 flex-1 bg-transparent outline-none"
+                className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none"
               />
               {testMatch && (
-                <CategoryBadge categoryName={testMatch} categories={state.categories} />
+                <strong className="font-medium">{testMatch}</strong>
               )}
             </div>
 
@@ -625,23 +561,22 @@ export const SettingsView: React.FC = () => {
               placeholder="Filtra parole chiave esistenti..."
               value={kwFilter}
               onChange={(e) => setKwFilter(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+              className="field w-full"
             />
 
-            <div className="flex max-h-56 flex-wrap gap-1.5 overflow-y-auto pr-1">
+            <div className="flex max-h-72 flex-wrap gap-x-6 overflow-y-auto">
               {filteredRules.map((rule) => (
                 <span
                   key={rule.id}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
+                  className="inline-flex items-center gap-1.5 text-sm"
                 >
-                  <span className="font-semibold">{rule.keyword}</span>
-                  <span className="text-slate-400">→</span>
+                  <span className="font-medium">{rule.keyword}</span>
                   <span className="text-slate-600 dark:text-slate-300">{rule.categoria}</span>
                   <button
                     type="button"
                     onClick={() => deleteKeywordRule(rule.id)}
                     aria-label={`Rimuovi regola ${rule.keyword}`}
-                    className="ml-0.5 text-slate-400 hover:text-rose-500"
+                    className="min-h-11 px-2 text-slate-500 dark:text-slate-400"
                   >
                     ×
                   </button>
@@ -655,41 +590,34 @@ export const SettingsView: React.FC = () => {
       {section === 'avvisi' && <ReminderSettings />}
 
       {section === 'aspetto' && (
-        <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+        <section className="sec space-y-5">
           <div>
             <p className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
               Tema
             </p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="flex flex-wrap gap-x-6">
               {(
                 [
                   {
                     id: 'system',
                     label: 'Automatico',
-                    icon: Monitor,
                   },
-                  { id: 'light', label: 'Chiaro', icon: Sun },
-                  { id: 'dark', label: 'Scuro', icon: Moon },
+                  { id: 'light', label: 'Chiaro' },
+                  { id: 'dark', label: 'Scuro' },
                 ] as Array<{
                   id: ColorSchemePreference;
                   label: string;
-                  icon: React.ComponentType<{ className?: string }>;
                 }>
               ).map((opt) => {
-                const Icon = opt.icon;
                 const active = preference === opt.id;
                 return (
                   <button
                     key={opt.id}
                     type="button"
                     onClick={() => setPreference(opt.id)}
-                    className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
-                      active
-                        ? 'border-brand-500 bg-brand-500/15 text-brand-700 dark:text-brand-300'
-                        : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                    }`}
+                    aria-pressed={active}
+                    className="opt"
                   >
-                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span className="truncate">{opt.label}</span>
                   </button>
                 );
@@ -698,17 +626,28 @@ export const SettingsView: React.FC = () => {
           </div>
 
           <AccentPicker />
+
+          <button
+            type="button"
+            onClick={() => {
+              showExplanationsAgain();
+              setExplained(true);
+            }}
+            className="btn-2"
+          >
+            {explained ? 'Le rivedrai aprendo le schermate' : 'Mostra di nuovo le spiegazioni'}
+          </button>
         </section>
       )}
 
       {section === 'avanzate' && (
         <>
-          <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="text-base font-semibold">Calcoli</h2>
+          <div className="sec space-y-4">
+            <h2 className="ttl">Calcoli</h2>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor="set-year" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                <label htmlFor="set-year" className="hint block">
                   Anno di lavoro
                 </label>
                 <input
@@ -718,12 +657,12 @@ export const SettingsView: React.FC = () => {
                   onChange={(e) =>
                     updateSettings({ annoLavoro: Math.round(Number(e.target.value)) || 2026 })
                   }
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold dark:border-slate-700 dark:bg-slate-950"
+                  className="field w-full"
                 />
               </div>
 
               <div>
-                <label htmlFor="set-rate" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                <label htmlFor="set-rate" className="hint block">
                   Tasso annuo teorico (%)
                 </label>
                 <input
@@ -734,36 +673,36 @@ export const SettingsView: React.FC = () => {
                   onChange={(e) =>
                     updateSettings({ tassoAnnuoPercent: Number(e.target.value) || 0 })
                   }
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-950"
+                  className="field w-full tabular-nums"
                 />
               </div>
 
               <div>
-                <label htmlFor="set-thresh" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                <label htmlFor="set-thresh" className="hint block">
                   Soglia spese rilevanti (€)
                 </label>
                 <AmountInput
                   id="set-thresh"
                   value={state.settings.sogliaSpeseRilevanti}
                   onChange={(sogliaSpeseRilevanti) => updateSettings({ sogliaSpeseRilevanti })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-950"
+                  className="field w-full tabular-nums"
                 />
               </div>
 
               <div>
-                <label htmlFor="set-init" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                <label htmlFor="set-init" className="hint block">
                   Saldo iniziale primo mese (€)
                 </label>
                 <AmountInput
                   id="set-init"
                   value={state.settings.saldoInizialePrimoMese}
                   onChange={(saldoInizialePrimoMese) => updateSettings({ saldoInizialePrimoMese })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-950"
+                  className="field w-full tabular-nums"
                 />
               </div>
             </div>
 
-            <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+            <div className="space-y-1 pt-2">
               <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium">
                 <input
                   type="checkbox"
@@ -785,9 +724,9 @@ export const SettingsView: React.FC = () => {
             </div>
           </div>
 
-          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+          <section className="sec space-y-4">
             <div>
-              <h2 className="text-base font-semibold">Configurazione di Google Drive</h2>
+              <h2 className="ttl">Configurazione di Google Drive</h2>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 Serve solo la prima volta. Se Drive funziona già, non toccare questi campi.
               </p>
@@ -796,7 +735,7 @@ export const SettingsView: React.FC = () => {
               <div className="md:col-span-8">
                 <label
                   htmlFor="gdrive-client-id"
-                  className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400"
+                  className="hint block"
                 >
                   Google OAuth Client ID (Applicazione Web)
                 </label>
@@ -806,12 +745,12 @@ export const SettingsView: React.FC = () => {
                   placeholder="es. 1234567890-abcdefg.apps.googleusercontent.com"
                   value={driveSync.clientId}
                   onChange={(e) => driveSync.setClientId(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono dark:border-slate-700 dark:bg-slate-950"
+                  className="field w-full font-mono"
                 />
               </div>
 
               <div className="flex flex-col justify-end md:col-span-4">
-                <p className="mb-1 text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="mb-1 text-xs text-slate-500 dark:text-slate-400">
                   Origine da autorizzare in Google Cloud:
                 </p>
                 <button
@@ -823,20 +762,16 @@ export const SettingsView: React.FC = () => {
                       setTimeout(() => setCopiedOrigin(false), 2500);
                     }
                   }}
-                  className="inline-flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-slate-800"
+                  className="link inline-flex min-h-11 items-center justify-between gap-2 text-sm"
                 >
                   <span className="truncate">{currentOrigin || 'https://...'}</span>
-                  {copiedOrigin ? (
-                    <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" aria-hidden="true" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                  )}
+                  <span className="shrink-0">{copiedOrigin ? 'Copiato' : 'Copia'}</span>
                 </button>
               </div>
             </div>
 
-            <details className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/40">
-              <summary className="cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
+            <details className="text-sm">
+              <summary className="cursor-pointer font-medium text-slate-700 dark:text-slate-200">
                 Guida rapida: come ottenere il Google Client ID gratuito (3 minuti)
               </summary>
               <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-slate-600 dark:text-slate-300">
@@ -856,15 +791,14 @@ export const SettingsView: React.FC = () => {
             </details>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="text-base font-semibold">Dati di partenza</h2>
+          <section className="sec">
+            <h2 className="ttl">Dati di partenza</h2>
             <div className="mt-2">
               <button
                 type="button"
                 onClick={() => setResetModalOpen(true)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 hover:underline dark:text-rose-400"
+                className="btn-2 text-rose-600 dark:text-rose-400"
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 Ripristina dati originali Excel 2026
               </button>
             </div>
@@ -882,26 +816,26 @@ export const SettingsView: React.FC = () => {
         {excelPreview && (
           <div className="space-y-4">
             <ul className="grid grid-cols-2 gap-2 text-xs">
-              <li className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
+              <li>
                 Mesi trovati: <strong>{excelPreview.summary.monthsCount}</strong>
               </li>
-              <li className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
+              <li>
                 Movimenti: <strong>{excelPreview.summary.expensesCount}</strong>
               </li>
-              <li className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
+              <li>
                 Categorie: <strong>{excelPreview.summary.categoriesCount}</strong>
               </li>
-              <li className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
+              <li>
                 Parole chiave: <strong>{excelPreview.summary.rulesCount}</strong>
               </li>
-              <li className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
+              <li>
                 Spese fisse: <strong>{excelPreview.summary.recurringCount}</strong>
               </li>
-              <li className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
+              <li>
                 Debiti: <strong>{excelPreview.summary.debtsCount}</strong>
               </li>
             </ul>
-            <div className="space-y-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+            <div className="space-y-1.5 text-sm">
               <p>
                 <strong>Mesi sostituiti:</strong> {listMonths(Object.keys(excelPreview.state.months))}.
                 I {countMovements(state, Object.keys(excelPreview.state.months))} movimenti attuali di
@@ -916,16 +850,15 @@ export const SettingsView: React.FC = () => {
             <button
               type="button"
               onClick={handleExportJson}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+              className="inline-flex items-center gap-1.5 text-xs font-medium hover:underline"
             >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Scarica prima una copia dei dati attuali
             </button>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setExcelPreview(null)}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
+                className="btn-2"
               >
                 Annulla
               </button>
@@ -939,7 +872,7 @@ export const SettingsView: React.FC = () => {
                   setExcelPreview(null);
                   reportReplace(done, 'Excel importato: aggiornati solo i mesi presenti nel file.');
                 }}
-                className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500"
+                className="btn"
               >
                 Conferma importazione
               </button>
@@ -962,7 +895,7 @@ export const SettingsView: React.FC = () => {
                 { label: 'Dati attuali', data: state },
                 { label: 'Backup', data: jsonPreview },
               ].map(({ label, data }) => (
-                <li key={label} className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
+                <li key={label}>
                   <strong>{label}:</strong> {countMovements(data)} movimenti ·{' '}
                   {listMonths(Object.keys(data.months))}
                 </li>
@@ -971,9 +904,8 @@ export const SettingsView: React.FC = () => {
             <button
               type="button"
               onClick={handleExportJson}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+              className="inline-flex items-center gap-1.5 text-xs font-medium hover:underline"
             >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Scarica prima una copia dei dati attuali
             </button>
             <div className="flex justify-end gap-2">
@@ -981,7 +913,7 @@ export const SettingsView: React.FC = () => {
                 type="button"
                 autoFocus
                 onClick={() => setJsonPreview(null)}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
+                className="btn-2"
               >
                 Annulla
               </button>
@@ -992,7 +924,7 @@ export const SettingsView: React.FC = () => {
                   setJsonPreview(null);
                   reportReplace(done, 'Backup ripristinato.');
                 }}
-                className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500"
+                className="btn btn-danger"
               >
                 Sostituisci i dati
               </button>
@@ -1013,7 +945,7 @@ export const SettingsView: React.FC = () => {
             type="button"
             autoFocus
             onClick={() => setResetModalOpen(false)}
-            className="rounded-xl border border-slate-300 px-4 py-2 text-sm dark:border-slate-700"
+            className="btn-2"
           >
             Annulla
           </button>
@@ -1024,7 +956,7 @@ export const SettingsView: React.FC = () => {
               setResetModalOpen(false);
               reportReplace(done, 'Dati iniziali 2026 ripristinati.');
             }}
-            className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500"
+            className="btn btn-danger"
           >
             Ripristina dati
           </button>

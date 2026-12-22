@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react';
-import { ArrowRight, Lightbulb } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { getCurrentMonthKey } from '../utils/financeEngine';
 import { formatCurrency, formatMonthLabel, formatPercent } from '../utils/formatters';
@@ -11,7 +10,7 @@ import {
   monthRanges,
 } from '../utils/yearReview';
 import { ReportDownloadButton } from './ReportPanel';
-import { CategoryBadge } from './ui/CategoryBadge';
+import { Hint } from './ui/Hint';
 import { Delta } from './ui/Delta';
 
 const TOP_CATEGORIES = 5;
@@ -26,7 +25,7 @@ const TOTALS: { id: keyof MonthTotals; label: string; upIsGood: boolean }[] = [
 const Fact: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
     <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
-    <dd className="font-semibold tabular-nums">{children}</dd>
+    <dd className="font-medium tabular-nums">{children}</dd>
   </div>
 );
 
@@ -48,17 +47,16 @@ export const YearReviewCard: React.FC<YearReviewCardProps> = ({ year, onSelectYe
     <button
       type="button"
       onClick={() => onSelectYear(suggestedYear)}
-      className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300"
+      className="btn-2 mt-1"
     >
       Guarda il {suggestedYear}
-      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
     </button>
   );
 
   if (!review) {
     return (
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-base font-semibold">Com’è andato il {year}</h2>
+      <section className="sec">
+        <h2 className="ttl">Com’è andato il {year}</h2>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
           Non ci sono ancora movimenti del {year}.
         </p>
@@ -77,9 +75,9 @@ export const YearReviewCard: React.FC<YearReviewCardProps> = ({ year, onSelectYe
   return (
     <section
       aria-labelledby="year-review-title"
-      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+      className="sec"
     >
-      <h2 id="year-review-title" className="text-base font-semibold">
+      <h2 id="year-review-title" className="ttl">
         {running ? `Come sta andando il ${year}` : `Com’è andato il ${year}`}
       </h2>
       <div className="mt-1 space-y-1 text-xs text-amber-700 dark:text-amber-300">
@@ -109,24 +107,24 @@ export const YearReviewCard: React.FC<YearReviewCardProps> = ({ year, onSelectYe
         </p>
       )}
 
-      <dl className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4">
         {TOTALS.map((t) => (
-          <div key={t.id} className="rounded-xl bg-slate-100 p-3 dark:bg-slate-800/70">
-            <dt className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{t.label}</dt>
-            <dd className="mt-0.5 text-lg font-bold tabular-nums">{formatCurrency(totals[t.id])}</dd>
+          <div key={t.id}>
+            <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.label}</dt>
+            <dd className="mt-0.5 text-lg font-medium tabular-nums">{formatCurrency(totals[t.id])}</dd>
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+      <Hint id="avanzo-anno" className="mt-3">
         L’avanzo è entrate meno uscite. Gli investimenti sono compresi nelle uscite.
-      </p>
+      </Hint>
 
-      <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="mt-8 grid grid-cols-1 gap-x-16 gap-y-8 lg:grid-cols-2">
         <div>
-          <h3 className="text-sm font-semibold">Da ricordare</h3>
-          <dl className="mt-1 divide-y divide-slate-100 text-xs dark:divide-slate-800">
+          <h3 className="text-lg font-medium">Da ricordare</h3>
+          <dl className="rows mt-2">
             <Fact label="Saldo">
-              {formatCurrency(review.balanceStart)} → {formatCurrency(review.balanceEnd)}
+              da {formatCurrency(review.balanceStart)} a {formatCurrency(review.balanceEnd)}
             </Fact>
             {Math.abs(review.rettifica) >= 0.005 && (
               <Fact label="di cui saldo reimpostato, non entrate o spese">
@@ -150,19 +148,19 @@ export const YearReviewCard: React.FC<YearReviewCardProps> = ({ year, onSelectYe
             )}
           </dl>
           {bestKey && (
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            <Hint id="mesi-anno" className="mt-1">
               Per i mesi conta quanto è rimasto prima di investire.
-            </p>
+            </Hint>
           )}
         </div>
 
         <div>
-          <h3 className="text-sm font-semibold">Dove sono andati i soldi</h3>
-          <ul className="mt-1 divide-y divide-slate-100 text-xs dark:divide-slate-800">
+          <h3 className="text-lg font-medium">Dove sono andati i soldi</h3>
+          <ul className="rows mt-2">
             {review.topCategories.slice(0, TOP_CATEGORIES).map((c) => (
               <li key={c.categoria} className="flex items-center justify-between gap-3 py-2">
-                <CategoryBadge categoryName={c.categoria} categories={state.categories} compact />
-                <span className="font-semibold whitespace-nowrap tabular-nums">
+                <span className="min-w-0 truncate">{c.categoria}</span>
+                <span className="font-medium whitespace-nowrap tabular-nums">
                   {formatCurrency(c.importo)}{' '}
                   <span className="font-normal text-slate-500 dark:text-slate-400">
                     ({formatPercent(c.percent)})
@@ -178,12 +176,12 @@ export const YearReviewCard: React.FC<YearReviewCardProps> = ({ year, onSelectYe
       </div>
 
       {previous && (
-        <div className="mt-5">
-          <h3 className="text-sm font-semibold">Rispetto al {year - 1}</h3>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="mt-8">
+          <h3 className="text-lg font-medium">Rispetto al {year - 1}</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Solo i mesi chiusi presenti in entrambi gli anni: {monthRanges(previous.monthKeys)}.
           </p>
-          <dl className="mt-1 divide-y divide-slate-100 text-xs dark:divide-slate-800">
+          <dl className="rows mt-2">
             {TOTALS.map((t) => (
               <Fact key={t.id} label={t.label}>
                 <Delta value={previous.now[t.id]} reference={previous.before[t.id]} upIsGood={t.upIsGood} />
@@ -193,21 +191,20 @@ export const YearReviewCard: React.FC<YearReviewCardProps> = ({ year, onSelectYe
         </div>
       )}
 
-      <div className="mt-5">
-        <h3 className="flex items-center gap-1.5 text-sm font-semibold">
-          <Lightbulb className="h-4 w-4 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-          Cosa conviene cambiare nel {year + 1}
+      <div className="mt-8">
+        <h3 className="text-lg font-medium">
+              Cosa conviene cambiare nel {year + 1}
         </h3>
         {suggestions.length > 0 ? (
           <>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Calcolato su {review.closedCount} mesi chiusi
               {review.closedCount < 12 && ': con un anno intero le stime saranno più precise'}.
             </p>
-            <ol className="mt-2 space-y-2">
+            <ol className="rows mt-2">
               {suggestions.map((s) => (
-                <li key={s.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
-                  <p className="text-sm font-semibold">{s.title}</p>
+                <li key={s.id} className="py-3">
+                  <p className="font-medium">{s.title}</p>
                   <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">{s.text}</p>
                 </li>
               ))}

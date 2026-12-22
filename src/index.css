@@ -1,9 +1,29 @@
 @import "tailwindcss";
+@import "@fontsource-variable/host-grotesk/wght.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Colore dell'app: pulsanti e schede. Il verde delle entrate resta verde. */
+/* Bianco, nero e un solo colore, quello scelto. Verde e rosso solo dove dicono qualcosa. */
 @theme static {
+  --font-sans: "Host Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45;
+
+  /* Grigi senza dominante */
+  --color-slate-50: #f7f7f7;
+  --color-slate-100: #f0f0f0;
+  --color-slate-200: #e2e2e2;
+  --color-slate-300: #c6c6c6;
+  --color-slate-400: #8c8c8c;
+  --color-slate-500: #696969;
+  --color-slate-600: #525252;
+  --color-slate-700: #3d3d3d;
+  --color-slate-800: #262626;
+  --color-slate-900: #0c0c0c;
+  --color-slate-950: #000000;
+
   --color-brand-50: var(--color-emerald-50);
   --color-brand-300: var(--color-emerald-300);
   --color-brand-400: var(--color-emerald-400);
@@ -53,17 +73,31 @@
   --color-brand-400: var(--color-orange-400);
   --color-brand-500: var(--color-orange-600);
   --color-brand-600: var(--color-orange-700);
-  --color-brand-700: var(--color-orange-800);
+  --color-brand-700: var(--color-orange-700);
   --color-brand-800: var(--color-orange-900);
   --color-brand-900: var(--color-orange-900);
 }
 
 :root {
   color-scheme: light dark;
-  --scrollbar-track: light-dark(#e2e8f0, #0f172a);
-  --scrollbar-thumb: light-dark(#94a3b8, #475569);
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-  accent-color: var(--color-brand-600);
+  --bg: #fff;
+  --ink: #0c0c0c;
+  --dim: #696969;
+  --line: #e2e2e2;
+  --accent: var(--color-brand-700);
+  --on-accent: #fff;
+  --scrollbar-thumb: light-dark(#c6c6c6, #525252);
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+  accent-color: var(--accent);
+}
+
+:root.dark {
+  --bg: #000;
+  --ink: #f4f4f4;
+  --dim: #a0a0a0;
+  --line: #2a2a2a;
+  --accent: var(--color-brand-400);
+  --on-accent: #000;
 }
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
@@ -75,12 +109,177 @@
 }
 
 html {
-  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
 }
 
 body {
   overflow-wrap: break-word;
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@layer components {
+  /* Sezione: spazio e una linea al posto del riquadro */
+  .sec {
+    border-top: 1px solid var(--line);
+    padding-block: 2rem;
+  }
+  @media (min-width: 64rem) {
+    .col-first > .sec:first-child {
+      border-top: 0;
+      padding-top: 0.5rem;
+    }
+  }
+  .view-enter > .sec:first-child,
+  .view-enter > :first-child > .sec:first-child,
+  .view-enter > :first-child > :first-child > .sec:first-child {
+    border-top: 0;
+    padding-top: 0.5rem;
+  }
+
+  .ttl {
+    font-size: 1.375rem;
+    line-height: 1.2;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+
+  .hint {
+    font-size: 0.9375rem;
+    color: var(--dim);
+  }
+
+  .field {
+    min-height: 2.75rem;
+    border-bottom: 1px solid var(--color-slate-400);
+    border-radius: 0;
+    background: transparent;
+    padding: 0.375rem 0;
+    /* Sotto i 16px l'iPhone ingrandisce la pagina quando si scrive */
+    font-size: 1rem;
+    font-weight: 400;
+    color: var(--ink);
+    outline: none;
+  }
+  /* La freccia del browser rientra il testo di 4px: questa lo lascia in riga con il resto */
+  select.field {
+    appearance: none;
+    padding-right: 1.375rem;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23808080' stroke-width='1.5'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E")
+      right center / 0.75rem no-repeat;
+    text-overflow: ellipsis;
+  }
+  input[type='checkbox'] {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+  }
+  .field:focus {
+    border-color: var(--accent);
+    box-shadow: 0 1px 0 var(--accent);
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--color-rose-600);
+  }
+  .field-big {
+    height: 4.5rem;
+    font-size: 3.25rem;
+    font-weight: 300;
+    letter-spacing: -0.04em;
+  }
+  .field option,
+  .field optgroup {
+    background: var(--bg);
+    color: var(--ink);
+  }
+
+  .btn,
+  .btn-2 {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    font-size: 1rem;
+    font-weight: 500;
+  }
+  .btn {
+    border-radius: 0.375rem;
+    background: var(--accent);
+    color: var(--on-accent);
+    padding-inline: 1.125rem;
+    transition: transform 120ms;
+  }
+  .btn:active {
+    transform: scale(0.97);
+  }
+  .btn-danger {
+    background: var(--color-rose-700);
+    color: #fff;
+  }
+  .btn-2,
+  .link {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.3em;
+  }
+  .btn-2 {
+    margin-inline-end: 1.125rem;
+  }
+  .btn-2:hover,
+  .link:hover {
+    text-decoration-thickness: 2px;
+  }
+  .btn:disabled,
+  .btn-2:disabled {
+    opacity: 0.4;
+  }
+
+  /* Scelta tra poche voci: quella attiva è sottolineata nel colore dell'app */
+  .opt {
+    min-height: 2.75rem;
+    border-bottom: 2px solid transparent;
+    font-size: 1rem;
+    color: var(--dim);
+    transition: color 150ms, border-color 150ms;
+  }
+  .opt[aria-pressed="true"],
+  .opt[aria-current="page"] {
+    border-color: var(--accent);
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .rows > * {
+    border-top: 1px solid var(--line);
+  }
+  .rows > :first-child {
+    border-top: 0;
+  }
+
+  .bar {
+    display: block;
+    height: 2px;
+    background: var(--line);
+  }
+  .bar > * {
+    display: block;
+    height: 100%;
+    background: var(--ink);
+    transition: width 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .note {
+    border-left: 0;
+    padding-block: 0.25rem;
+    font-size: 0.9375rem;
+  }
 }
 
 h1, h2, h3 {
@@ -101,17 +300,48 @@ p, li {
   }
 }
 
-/* Comparsa morbida quando si cambia scheda */
 @media (prefers-reduced-motion: no-preference) {
+  /* Le schede entrano dal lato verso cui ci si sposta */
   .view-enter {
-    animation: view-enter 180ms ease-out;
+    animation: view-enter 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  dialog[open] {
+    animation: sheet-enter 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .digit-strip {
+    transition: transform 520ms cubic-bezier(0.2, 0.9, 0.2, 1);
   }
 }
 
 @keyframes view-enter {
   from {
     opacity: 0;
+    transform: translateX(var(--from, 0));
   }
+}
+
+@keyframes sheet-enter {
+  from {
+    opacity: 0;
+    transform: translateY(3rem);
+  }
+}
+
+/* Cursore invisibile sopra i grafici: si usa col dito, col mouse e da tastiera */
+.scrub {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.scrub-box:has(:focus-visible) {
+  outline: 2px solid var(--accent);
 }
 
 /* Native <dialog> modal containment & backdrop */
@@ -122,8 +352,7 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgb(2 6 23 / 0.65);
-  backdrop-filter: blur(4px);
+  background: rgb(0 0 0 / 0.55);
 }
 
 /* Responsive table wrapper */
@@ -141,8 +370,5 @@ dialog::backdrop {
   ::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
     border-radius: 9999px;
-  }
-  ::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
   }
 }

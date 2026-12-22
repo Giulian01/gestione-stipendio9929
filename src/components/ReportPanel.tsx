@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { FileText } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { toLocalIsoDate } from '../utils/financeEngine';
 import { formatDateFull, formatMonthLabel } from '../utils/formatters';
@@ -42,9 +41,8 @@ export const ReportDownloadButton: React.FC<{ period: string; label?: string }> 
         type="button"
         onClick={() => void download()}
         disabled={busy || !report}
-        className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
+        className="btn-2"
       >
-        <FileText className="h-4 w-4" aria-hidden="true" />
         {busy ? 'Creazione…' : label}
       </button>
       {error && (
@@ -67,14 +65,14 @@ export const ReportPanel: React.FC = () => {
   const period = chosen ?? latest;
 
   return (
-    <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
-      <h3 className="text-xs font-semibold">Report PDF</h3>
+    <div className="pt-4">
+      <h3 className="text-lg font-medium">Report PDF</h3>
       <div className="mt-2 flex flex-wrap gap-2">
         <select
           aria-label="Periodo del report"
           value={period}
           onChange={(e) => setChosen(e.target.value)}
-          className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-950"
+          className="field min-w-0 flex-1"
         >
           <optgroup label="Mese">
             {monthKeys.map((key) => (
