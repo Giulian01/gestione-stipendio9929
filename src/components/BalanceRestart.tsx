@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Flag } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import type { FinanceState } from '../types/finance';
 import { formatAmountInput, parseAmount } from '../utils/amount';
@@ -9,9 +8,7 @@ import { formatCurrency, formatDateFull, formatMonthLabel } from '../utils/forma
 import { ModalDialog } from './ui/ModalDialog';
 
 const FIELD_CLASS =
-  'mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100';
-const SECONDARY_CLASS =
-  'rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800';
+  'field mt-1 block w-full';
 
 function withRestart(
   state: FinanceState,
@@ -20,7 +17,8 @@ function withRestart(
   return { ...state, settings: { ...state.settings, ripartenza } };
 }
 
-export const BalanceRestartCard: React.FC = () => {
+/** Comandi per far ripartire i conti dal saldo vero. */
+export const BalanceRestart: React.FC = () => {
   const { state, replaceState } = useFinance();
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -33,42 +31,28 @@ export const BalanceRestartCard: React.FC = () => {
   };
 
   return (
-    <section
-      aria-label="Ripartenza da un saldo"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
-    >
-      <p className="flex min-w-0 flex-1 basis-56 items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <Flag className="h-4 w-4 shrink-0 text-indigo-500" aria-hidden="true" />
-        {restart ? (
-          <span>
-            I conti ripartono da{' '}
-            <strong className="text-slate-900 dark:text-slate-100">
-              {formatCurrency(restart.saldo)}
-            </strong>{' '}
-            del {formatDateFull(restart.data)}. I mesi precedenti restano consultabili.
-          </span>
-        ) : (
-          <span>Il saldo non corrisponde ai soldi che hai davvero? Riparti da quello giusto.</span>
-        )}
-      </p>
-      <div className="flex gap-2">
-        <button type="button" onClick={() => setOpen(true)} className={SECONDARY_CLASS}>
-          {restart ? 'Cambia' : 'Riparti da un saldo'}
-        </button>
-        {restart && (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="btn-2">
+        {restart ? 'Cambia la ripartenza' : 'Il saldo non torna?'}
+      </button>
+      {restart && (
+        <>
           <button
             type="button"
             onClick={() =>
               apply(withRestart(state, undefined), 'Prima di togliere la ripartenza dal saldo')
             }
-            className={SECONDARY_CLASS}
+            className="btn-2"
           >
-            Togli
+            Togli la ripartenza
           </button>
-        )}
-      </div>
+          <p className="hint w-full tabular-nums">
+            I conti ripartono da {formatCurrency(restart.saldo)} del {formatDateFull(restart.data)}.
+          </p>
+        </>
+      )}
       {failed && (
-        <p role="alert" className="w-full text-xs font-medium text-rose-600 dark:text-rose-400">
+        <p role="alert" className="w-full text-sm text-rose-600 dark:text-rose-400">
           Spazio insufficiente per la copia di sicurezza: i dati non sono stati modificati.
         </p>
       )}
@@ -81,7 +65,7 @@ export const BalanceRestartCard: React.FC = () => {
       >
         <RestartForm onSave={(next) => apply(next, 'Prima della ripartenza dal saldo')} />
       </ModalDialog>
-    </section>
+    </>
   );
 };
 
@@ -115,7 +99,7 @@ const RestartForm: React.FC<{ onSave: (next: FinanceState) => void }> = ({ onSav
       className="space-y-4"
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+        <label className="hint block">
           Quanto avevi (€)
           <input
             type="text"
@@ -128,7 +112,7 @@ const RestartForm: React.FC<{ onSave: (next: FinanceState) => void }> = ({ onSav
             className={FIELD_CLASS}
           />
         </label>
-        <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+        <label className="hint block">
           In che giorno
           <input
             type="date"
@@ -168,7 +152,7 @@ const RestartForm: React.FC<{ onSave: (next: FinanceState) => void }> = ({ onSav
         <button
           type="submit"
           disabled={!next}
-          className="rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-500 disabled:opacity-50"
+          className="btn"
         >
           Riparti da qui
         </button>
@@ -194,11 +178,11 @@ const RestartPreview: React.FC<{ next: FinanceState; saldo: number }> = ({ next,
   if (debts) rows.push(['Tolti i debiti', finale - debts]);
 
   return (
-    <dl className="space-y-1 rounded-xl bg-slate-100 p-3 text-xs dark:bg-slate-800/70">
+    <dl className="space-y-1">
       {rows.map(([label, value]) => (
         <div key={label} className="flex justify-between gap-3">
           <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
-          <dd className="font-semibold tabular-nums">{formatCurrency(value)}</dd>
+          <dd className="font-medium tabular-nums">{formatCurrency(value)}</dd>
         </div>
       ))}
     </dl>

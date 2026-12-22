@@ -34,31 +34,32 @@ export const RecentExpenses: React.FC<{
   return (
     <section
       aria-labelledby="recent-title"
-      className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+      className="sec"
     >
-      <div className="flex items-center justify-between px-2 pt-1">
-        <h2 id="recent-title" className="text-base font-semibold">
+      <div className="flex items-baseline justify-between">
+        <h2 id="recent-title" className="ttl">
           Ultime spese
         </h2>
         <button
           type="button"
           onClick={onShowAll}
-          className="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-400"
+          className="link min-h-11"
         >
           Vedi il mese
         </button>
       </div>
+      <div className="rows">
       {recent.map(({ monthKey, expense }) => (
         <ExpenseRow
           key={expense.id}
           expense={expense}
           category={getEffectiveCategory(expense, state.keywordRules)}
-          categories={state.categories}
           note={formatDayLabel(expense.data, today)}
           onClick={() => onEditExpense({ monthKey, expense })}
           onDelete={() => deleteExpense(monthKey, expense.id)}
         />
       ))}
+      </div>
     </section>
   );
 };

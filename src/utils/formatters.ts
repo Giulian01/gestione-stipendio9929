@@ -71,6 +71,12 @@ export function formatDateFull(iso: string | null): string {
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
+/** "28 ottobre" */
+export function formatDayMonth(iso: string): string {
+  const [, month, day] = iso.split('-').map(Number);
+  return `${day} ${MONTH_NAMES_IT[month - 1]?.toLowerCase() ?? month}`;
+}
+
 export function formatMonthLabel(monthKey: string): string {
   const [y, m] = monthKey.split('-').map(Number);
   if (!y || !m) return monthKey;

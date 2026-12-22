@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Check } from 'lucide-react';
 import { ACCENTS, applyAccent, readAccent } from '../../utils/accent';
 
 export const AccentPicker: React.FC = () => {
@@ -10,7 +9,7 @@ export const AccentPicker: React.FC = () => {
       <legend className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
         Colore dell&apos;app
       </legend>
-      <div className="flex flex-wrap gap-4">
+      <div className="flex flex-wrap gap-5">
         {ACCENTS.map(({ id, label, swatch }) => (
           <button
             key={id}
@@ -20,14 +19,14 @@ export const AccentPicker: React.FC = () => {
               setAccent(id);
             }}
             aria-pressed={accent === id}
-            className="flex flex-col items-center gap-1 text-xs font-medium"
+            className="flex flex-col items-center gap-2 pt-2 text-sm"
           >
             <span
-              className="flex h-11 w-11 items-center justify-center rounded-full text-white"
+              className={`h-8 w-8 rounded-full ${
+                accent === id ? 'outline-2 outline-offset-3 outline-[var(--ink)]' : ''
+              }`}
               style={{ backgroundColor: swatch }}
-            >
-              {accent === id && <Check className="h-5 w-5" aria-hidden="true" />}
-            </span>
+            />
             {label}
           </button>
         ))}

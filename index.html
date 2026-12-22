@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" />
     <script>
       (function () {
         try {
@@ -23,9 +24,11 @@
           var fallbackDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           if (fallbackDark) document.documentElement.classList.add('dark');
         }
+        if (document.documentElement.classList.contains('dark')) {
+          document.querySelector('meta[name="theme-color"]').content = '#000000';
+        }
       })();
     </script>
-    <meta name="theme-color" content="#0f172a" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -34,7 +37,7 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Gestione Stipendio · Finanza Personale</title>
   </head>
-  <body class="bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
+  <body class="antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -15,8 +15,8 @@ export default defineConfig({
         short_name: 'Stipendio',
         description:
           'PWA per gestione entrate, spese, categorie, spese ricorrenti, investimenti e debiti',
-        theme_color: '#0f172a',
-        background_color: '#0f172a',
+        theme_color: '#000000',
+        background_color: '#000000',
         display: 'standalone',
         orientation: 'portrait-primary',
         scope: '/',
@@ -65,9 +65,6 @@ export default defineConfig({
       external: ['html2canvas', 'dompurify', 'canvg'],
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/recharts') || id.includes('node_modules/d3-')) {
-            return 'recharts';
-          }
           if (id.includes('node_modules/xlsx')) {
             return 'xlsx';
           }
