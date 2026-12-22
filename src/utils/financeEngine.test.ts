@@ -326,10 +326,7 @@ describe('spese ricorrenti', () => {
     });
   });
 
-  // Errori noti, da decidere prima di correggere il motore. Con `it.fails` il test
-  // descrive il risultato atteso: quando il motore viene corretto diventa rosso e
-  // va trasformato in un normale `it`.
-  it.fails('ERRORE NOTO: una ricorrente generata e poi segnata come ordinaria non va aggiunta di nuovo', () => {
+  it('non aggiunge di nuovo una ricorrente generata e poi segnata come ordinaria', () => {
     const item = recurring();
     const generated = generateMissingRecurringForMonth(month(2030, 3), [item]).updatedMonth;
     const edited: MonthData = {
@@ -340,12 +337,36 @@ describe('spese ricorrenti', () => {
     expect(getMissingRecurringForMonth(edited, [item])).toEqual([]);
   });
 
-  it.fails('ERRORE NOTO: una seconda ricorrente con lo stesso nome va aggiunta anche se la prima è già nel mese', () => {
+  it('aggiunge una seconda ricorrente con lo stesso nome anche se la prima è già nel mese', () => {
     const first = recurring({ descrizione: 'Assicurazione Prova', importo: 30 });
     const second = recurring({ descrizione: 'Assicurazione Prova', importo: 45 });
     const generated = generateMissingRecurringForMonth(month(2030, 3), [first]).updatedMonth;
 
     expect(getMissingRecurringForMonth(generated, [first, second])).toEqual([second]);
+  });
+
+  it('fa coprire a una voce inserita a mano una sola ricorrente con lo stesso nome', () => {
+    const first = recurring({ descrizione: 'Assicurazione Prova' });
+    const second = recurring({ descrizione: 'Assicurazione Prova' });
+    const m = month(2030, 3, {
+      uscite: [expense({ descrizione: 'Assicurazione Prova', tipologia: 'SI' })],
+    });
+
+    expect(getMissingRecurringForMonth(m, [first, second])).toEqual([second]);
+  });
+
+  it.each([
+    ['eliminata', []],
+    ['disattivata', [recurring({ id: 'rec-vecchia', attiva: false })]],
+  ])('non duplica la voce se la ricorrente originale è stata %s e ricreata', (_stato, old) => {
+    const recreated = recurring();
+    const m = month(2030, 3, {
+      uscite: [
+        expense({ descrizione: 'Palestra Prova', tipologia: 'SI', recurringId: 'rec-vecchia' }),
+      ],
+    });
+
+    expect(getMissingRecurringForMonth(m, [...old, recreated])).toEqual([]);
   });
 });
 

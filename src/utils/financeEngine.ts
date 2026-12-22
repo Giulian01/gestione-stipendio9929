@@ -155,21 +155,28 @@ export function getMissingRecurringForMonth(
   monthData: MonthData,
   recurring: RecurringItem[]
 ): RecurringItem[] {
-  const existingIds = new Set(
-    monthData.uscite
-      .filter((u) => u.tipologia === 'SI' && u.recurringId)
-      .map((u) => u.recurringId as string)
-  );
-  const existingKeys = new Set(
-    monthData.uscite
-      .filter((u) => u.tipologia === 'SI' && u.descrizione)
-      .map((u) => normalizeKey(u.descrizione))
-  );
+  const activeIds = new Set(recurring.filter((rec) => rec.attiva).map((rec) => rec.id));
+  const linkedIds = new Set<string>();
+  // Voci SI non collegate a una ricorrente attiva: ognuna può coprirne una sola con lo stesso nome.
+  const unlinkedByKey = new Map<string, number>();
+
+  for (const u of monthData.uscite) {
+    if (u.recurringId && activeIds.has(u.recurringId)) {
+      linkedIds.add(u.recurringId);
+    } else if (u.tipologia === 'SI' && u.descrizione) {
+      const key = normalizeKey(u.descrizione);
+      unlinkedByKey.set(key, (unlinkedByKey.get(key) ?? 0) + 1);
+    }
+  }
 
   return recurring.filter((rec) => {
-    if (!rec.attiva) return false;
-    if (existingIds.has(rec.id)) return false;
-    if (existingKeys.has(normalizeKey(rec.descrizione))) return false;
+    if (!rec.attiva || linkedIds.has(rec.id)) return false;
+    const key = normalizeKey(rec.descrizione);
+    const available = unlinkedByKey.get(key) ?? 0;
+    if (available > 0) {
+      unlinkedByKey.set(key, available - 1);
+      return false;
+    }
     return true;
   });
 }
