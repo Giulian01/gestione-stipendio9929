@@ -26,10 +26,11 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class WatchApp : Application() {
-    val repository by lazy {
+open class WatchApp : Application() {
+    val repository by lazy { createRepository() }
+
+    protected open fun createRepository() =
         WatchRepository(File(filesDir, "dati"), GoogleAuth(BuildConfig.GOOGLE_AUTH_URL), DriveApi(BuildConfig.GOOGLE_API_URL))
-    }
 
     override fun onCreate() {
         super.onCreate()
