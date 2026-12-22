@@ -5,17 +5,14 @@ import { toLocalIsoDate } from '../utils/financeEngine';
 import { formatDateFull, formatMonthLabel } from '../utils/formatters';
 import { buildReport } from '../utils/report';
 
-/** Scelta del periodo e scaricamento del report in PDF. */
-export const ReportPanel: React.FC = () => {
+/** Pulsante che crea e scarica il report di un mese o di un anno. */
+export const ReportDownloadButton: React.FC<{ period: string; label?: string }> = ({
+  period,
+  label = 'Scarica PDF',
+}) => {
   const { state, timeline } = useFinance();
-  const monthKeys = timeline.orderedMonths.map((m) => m.monthKey).reverse();
-  const years = [...new Set(monthKeys.map((key) => key.slice(0, 4)))];
-  const today = toLocalIsoDate(new Date());
-  const latest = monthKeys.find((key) => key <= today.slice(0, 7)) ?? monthKeys[0] ?? '';
-  const [chosen, setChosen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const period = chosen ?? latest;
   const report = buildReport(state, timeline, period);
 
   const download = async () => {
@@ -24,7 +21,8 @@ export const ReportPanel: React.FC = () => {
     setError(false);
     try {
       const { createReportPdf } = await import('../utils/pdfReport');
-      const url = URL.createObjectURL(createReportPdf(report, formatDateFull(today)));
+      const today = formatDateFull(toLocalIsoDate(new Date()));
+      const url = URL.createObjectURL(createReportPdf(report, today));
       const a = document.createElement('a');
       a.href = url;
       a.download = report.filename;
@@ -37,6 +35,36 @@ export const ReportPanel: React.FC = () => {
       setBusy(false);
     }
   };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => void download()}
+        disabled={busy || !report}
+        className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
+      >
+        <FileText className="h-4 w-4" aria-hidden="true" />
+        {busy ? 'Creazione…' : label}
+      </button>
+      {error && (
+        <p role="alert" className="w-full text-xs font-medium text-rose-600 dark:text-rose-400">
+          Non sono riuscito a creare il PDF. Ricarica la pagina e riprova.
+        </p>
+      )}
+    </>
+  );
+};
+
+/** Scelta del periodo e scaricamento del report in PDF. */
+export const ReportPanel: React.FC = () => {
+  const { timeline } = useFinance();
+  const monthKeys = timeline.orderedMonths.map((m) => m.monthKey).reverse();
+  const years = [...new Set(monthKeys.map((key) => key.slice(0, 4)))];
+  const today = toLocalIsoDate(new Date());
+  const latest = monthKeys.find((key) => key <= today.slice(0, 7)) ?? monthKeys[0] ?? '';
+  const [chosen, setChosen] = useState<string | null>(null);
+  const period = chosen ?? latest;
 
   return (
     <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
@@ -63,21 +91,8 @@ export const ReportPanel: React.FC = () => {
             ))}
           </optgroup>
         </select>
-        <button
-          type="button"
-          onClick={() => void download()}
-          disabled={busy || !report}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
-        >
-          <FileText className="h-4 w-4" aria-hidden="true" />
-          {busy ? 'Creazione…' : 'Scarica PDF'}
-        </button>
+        <ReportDownloadButton period={period} />
       </div>
-      {error && (
-        <p role="alert" className="mt-2 text-xs font-medium text-rose-600 dark:text-rose-400">
-          Non sono riuscito a creare il PDF. Ricarica la pagina e riprova.
-        </p>
-      )}
     </div>
   );
 };
