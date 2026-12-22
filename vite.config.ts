@@ -53,6 +53,8 @@ export default defineConfig({
   ],
   build: {
     rollupOptions: {
+      // Servono a jsPDF solo per convertire pagine HTML e SVG, che i report non usano
+      external: ['html2canvas', 'dompurify', 'canvg'],
       output: {
         manualChunks(id) {
           if (id.includes('node_modules/recharts') || id.includes('node_modules/d3-')) {

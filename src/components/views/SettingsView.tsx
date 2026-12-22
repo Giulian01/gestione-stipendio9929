@@ -26,6 +26,7 @@ import { exportMovementsToCsv, matchCategory, toLocalIsoDate } from '../../utils
 import { formatMonthLabel } from '../../utils/formatters';
 import { countMovements, mergeExcelImport, parseJsonBackup } from '../../utils/importState';
 import { readSafetyCopies } from '../../utils/safetyCopies';
+import { ReportPanel } from '../ReportPanel';
 import { AmountInput } from '../ui/AmountInput';
 import { CategoryBadge } from '../ui/CategoryBadge';
 import { ModalDialog } from '../ui/ModalDialog';
@@ -578,6 +579,8 @@ export const SettingsView: React.FC = () => {
               Importa Backup JSON
             </button>
           </div>
+
+          <ReportPanel />
 
           <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
             <h3 className="text-xs font-semibold">Copie automatiche</h3>
