@@ -19,6 +19,7 @@ import {
 } from '../../utils/financeEngine';
 import {
   formatCurrency,
+  formatDateFull,
   formatDateShort,
   MONTH_NAMES_IT,
   MONTH_SHORT_IT,
@@ -308,6 +309,14 @@ export const MonthView: React.FC<MonthViewProps> = ({
             </span>
             <span className="font-semibold tabular-nums">{formatCurrency(saldoIniziale)}</span>
           </div>
+          {computed && computed.rettifica !== 0 && state.settings.ripartenza && (
+            <div className="mt-1.5 flex items-center justify-between gap-3 text-xs">
+              <span className="text-slate-500 dark:text-slate-400">
+                Rettifica per la ripartenza del {formatDateFull(state.settings.ripartenza.data)}:
+              </span>
+              <span className="font-semibold tabular-nums">{formatCurrency(computed.rettifica)}</span>
+            </div>
+          )}
         </div>
 
         {/* Summary KPIs */}

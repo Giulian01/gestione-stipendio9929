@@ -38,6 +38,7 @@ import {
   MONTH_NAMES_IT,
   MONTH_SHORT_IT,
 } from '../../utils/formatters';
+import { BalanceRestartCard } from '../BalanceRestartCard';
 import { DailyBudgetCard } from '../DailyBudgetCard';
 import { CategoryIcon } from '../ui/CategoryBadge';
 import type { AppTab } from '../Layout';
@@ -229,6 +230,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab }) =
       </section>
 
       <DailyBudgetCard />
+      <BalanceRestartCard />
 
       {/* KPI Grid */}
       <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
