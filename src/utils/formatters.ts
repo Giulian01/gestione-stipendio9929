@@ -90,6 +90,14 @@ const dayFormatter = new Intl.DateTimeFormat('it-IT', {
   timeZone: 'UTC',
 });
 
+/** "Oggi", "Ieri" oppure "19 dic", per le righe strette. */
+export function formatDayShort(iso: string | null, today: string): string {
+  const label = formatDayLabel(iso, today);
+  if (!iso || label === 'Oggi' || label === 'Ieri' || label === iso) return label;
+  const [, month, day] = iso.split('-').map(Number);
+  return `${day} ${MONTH_SHORT_IT[month - 1].toLowerCase()}`;
+}
+
 /** "Oggi", "Ieri" oppure "lun 21 dicembre"; `today` è una data YYYY-MM-DD. */
 export function formatDayLabel(iso: string | null, today: string): string {
   if (!iso) return 'Senza data';

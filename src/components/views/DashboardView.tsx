@@ -3,8 +3,10 @@ import { getCurrentMonthKey } from '../../utils/financeEngine';
 import { addMonths } from '../../utils/recurrence';
 import { CategoryCard } from '../CategoryCard';
 import { CuriositaCard } from '../CuriositaCard';
+import { ForcedDarkHelp } from '../ForcedDarkHelp';
 import { HomeToday } from '../HomeToday';
 import type { AppTab } from '../Layout';
+import { MonthSpend } from '../MonthSpend';
 import type { QuickAddEditTarget } from '../QuickAddModal';
 import { RecentExpenses } from '../RecentExpenses';
 import { RemindersCard } from '../RemindersCard';
@@ -25,16 +27,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-4">
       <div>
+        <ForcedDarkHelp />
+        <MonthSpend monthKey={monthKey} onEditExpense={onEditExpense} />
         <HomeToday />
+        <CategoryCard monthKey={monthKey} onlyBudgets />
+      </div>
+      <div>
         <RemindersCard />
         <RecentExpenses
           onEditExpense={onEditExpense}
           onShowAll={() => onNavigateTab('month', monthKey)}
         />
-      </div>
-      <div>
         <CuriositaCard posto="home" monthKeys={[monthKey, addMonths(monthKey, -1)]} />
-        <CategoryCard monthKey={monthKey} />
       </div>
       <div className="lg:col-span-2">
         <YearSummary onNavigateTab={onNavigateTab} onOpenYearReview={onOpenYearReview} />

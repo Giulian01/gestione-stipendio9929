@@ -10,6 +10,7 @@ import { nextCategoryColor } from '../../utils/categoryStyle';
 import { showExplanationsAgain } from '../../utils/firstUse';
 import { readSafetyCopies } from '../../utils/safetyCopies';
 import { CategoryLookDialog } from '../CategoryLookDialog';
+import { ForcedDarkSteps, isSamsungInternet } from '../ForcedDarkHelp';
 import { ReminderSettings } from '../ReminderSettings';
 import { ReportPanel } from '../ReportPanel';
 import { AccentPicker } from '../ui/AccentPicker';
@@ -614,6 +615,12 @@ export const SettingsView: React.FC = () => {
           </div>
 
           <AccentPicker />
+
+          {isSamsungInternet() && (
+            <p className="hint">
+              <ForcedDarkSteps />
+            </p>
+          )}
 
           <button
             type="button"

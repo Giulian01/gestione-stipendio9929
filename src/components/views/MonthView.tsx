@@ -17,6 +17,7 @@ import {
   formatDateFull,
   formatDateShort,
   formatDayLabel,
+  formatDayShort,
   formatDayMonth,
   formatMonthLabel,
   formatPercent,
@@ -719,7 +720,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                   key={exp.id}
                   expense={exp}
                   category={cat}
-                  note={formatDayLabel(exp.data, today)}
+                  note={formatDayShort(exp.data, today)}
                   onClick={() => onEditExpense({ monthKey, expense: exp })}
                   onDelete={() => deleteExpense(monthKey, exp.id)}
                 />

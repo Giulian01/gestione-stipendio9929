@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { getEffectiveCategory, toLocalIsoDate } from '../utils/financeEngine';
-import { formatDayLabel } from '../utils/formatters';
+import { formatDayShort } from '../utils/formatters';
 import type { QuickAddEditTarget } from './QuickAddModal';
 import { ExpenseRow } from './ui/ExpenseRow';
 
@@ -54,7 +54,7 @@ export const RecentExpenses: React.FC<{
           key={expense.id}
           expense={expense}
           category={getEffectiveCategory(expense, state.keywordRules)}
-          note={formatDayLabel(expense.data, today)}
+          note={formatDayShort(expense.data, today)}
           onClick={() => onEditExpense({ monthKey, expense })}
           onDelete={() => deleteExpense(monthKey, expense.id)}
         />

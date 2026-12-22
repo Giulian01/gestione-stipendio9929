@@ -10,8 +10,14 @@ import { ModalDialog } from './ui/ModalDialog';
 
 const SHOWN = 6;
 
-/** Le categorie del mese: quelle con un budget dicono quanto resta, le altre quanto pesano. */
-export const CategoryCard: React.FC<{ monthKey: string }> = ({ monthKey }) => {
+/**
+ * Le categorie del mese: quelle con un budget dicono quanto resta, le altre quanto pesano.
+ * In Home bastano i budget, perché le categorie sono già nell'anello.
+ */
+export const CategoryCard: React.FC<{ monthKey: string; onlyBudgets?: boolean }> = ({
+  monthKey,
+  onlyBudgets = false,
+}) => {
   const { state, timeline } = useFinance();
   const [editing, setEditing] = useState(false);
   const [all, setAll] = useState(false);
@@ -28,7 +34,7 @@ export const CategoryCard: React.FC<{ monthKey: string }> = ({ monthKey }) => {
       const category = state.categories.find((c) => c.nome === name);
       return { name, speso, budget: category ? budgetStatus(category, speso) : null };
     })
-    .filter((r) => r.budget || r.speso > 0)
+    .filter((r) => r.budget || (!onlyBudgets && r.speso > 0))
     .sort(
       (a, b) =>
         Number(Boolean(b.budget)) - Number(Boolean(a.budget)) ||
@@ -41,7 +47,9 @@ export const CategoryCard: React.FC<{ monthKey: string }> = ({ monthKey }) => {
     <section aria-labelledby="categories-title" className="sec">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="categories-title" className="ttl">
-          {hasBudgets ? `Budget di ${monthName}` : `Dove vanno i soldi a ${monthName}`}
+          {hasBudgets || onlyBudgets
+            ? `Budget di ${monthName}`
+            : `Dove vanno i soldi a ${monthName}`}
         </h2>
         <button type="button" onClick={() => setEditing(true)} className="link min-h-11 shrink-0">
           {hasBudgets ? 'Modifica' : 'Imposta i budget'}
@@ -53,7 +61,7 @@ export const CategoryCard: React.FC<{ monthKey: string }> = ({ monthKey }) => {
           al limite.
         </Hint>
       )}
-      {rows.length === 0 && <p className="hint">Ancora nessuna spesa.</p>}
+      {rows.length === 0 && !onlyBudgets && <p className="hint">Ancora nessuna spesa.</p>}
 
       <ul className="mt-2 space-y-4">
         {(all ? rows : rows.slice(0, SHOWN)).map(({ name, speso, budget }) => (

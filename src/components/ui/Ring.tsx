@@ -7,11 +7,13 @@ const LENGTH = 2 * Math.PI * RADIUS;
 /** Le estremità tonde sporgono di mezza linea per lato. */
 const GAP = WIDTH + 3;
 
-/** Anello diviso in parti; le cifre stanno nella legenda, qui conta la proporzione. */
+/** Anello diviso in parti che si toccano; da tastiera si usa la legenda, che ha gli stessi comandi. */
 export const Ring: React.FC<{
   parts: { id: string; value: number; color: string }[];
+  active: string | null;
+  onSelect: (id: string) => void;
   children: React.ReactNode;
-}> = ({ parts, children }) => {
+}> = ({ parts, active, onSelect, children }) => {
   const shown = parts.filter((p) => p.value > 0);
   const total = shown.reduce((sum, p) => sum + p.value, 0);
   // Anche una parte piccola resta visibile: lo spazio che le serve si toglie alle altre
@@ -44,6 +46,9 @@ export const Ring: React.FC<{
           return (
             <circle
               key={p.id}
+              onClick={() => onSelect(p.id)}
+              className="cursor-pointer"
+              opacity={active === null || active === p.id ? 1 : 0.25}
               cx={SIZE / 2}
               cy={SIZE / 2}
               r={RADIUS}
@@ -57,7 +62,7 @@ export const Ring: React.FC<{
           );
         })}
       </svg>
-      <div className="absolute inset-[13%] flex flex-col items-center justify-center text-center">
+      <div className="pointer-events-none absolute inset-[13%] flex flex-col items-center justify-center text-center">
         {children}
       </div>
     </div>

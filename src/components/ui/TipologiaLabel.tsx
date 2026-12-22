@@ -8,5 +8,5 @@ const TIPOLOGIA_LABEL: Record<TipologiaSpesa, string> = {
 };
 
 export const TipologiaLabel: React.FC<{ tipologia: TipologiaSpesa }> = ({ tipologia }) => (
-  <span className="shrink-0">{TIPOLOGIA_LABEL[tipologia]}</span>
+  <span className="whitespace-nowrap">{TIPOLOGIA_LABEL[tipologia]}</span>
 );

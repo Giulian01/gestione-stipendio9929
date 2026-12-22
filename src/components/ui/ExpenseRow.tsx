@@ -24,13 +24,15 @@ export const ExpenseRow: React.FC<{
       >
         <CategoryIcon name={category} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[1.0625rem] font-medium">
+          <span className="line-clamp-2 text-[1.0625rem] leading-snug font-medium">
             {expense.descrizione || 'Senza descrizione'}
           </span>
-          <span className="flex gap-1 text-sm text-slate-500 dark:text-slate-400">
-            <span className="truncate after:content-[','] last:after:content-none">{note ? `${note}, ${category}` : category}</span>
+          <span className="block text-sm text-[var(--dim)]">
+            {note ? `${note}, ${category}` : category}
             {expense.tipologia !== 'ORDINARIA' && (
-              <TipologiaLabel tipologia={expense.tipologia} />
+              <>
+                , <TipologiaLabel tipologia={expense.tipologia} />
+              </>
             )}
           </span>
         </span>
