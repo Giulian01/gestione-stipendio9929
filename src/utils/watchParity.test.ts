@@ -3,9 +3,12 @@ import { expect, test } from 'vitest';
 import type { Expense, ExtraIncome, FinanceState, MonthData, RecurringItem } from '../types/finance';
 import watchSync from '../../watch/core/src/test/resources/sync.json';
 import { createBalanceRestart } from './balanceRestart';
+import { coloreCuriosita, scegliCuriosita, tutteLeCuriosita } from './curiosita';
 import { computeDailyBudget, nextMonthKey } from './dailyBudget';
 import { computeTimeline, createEmptyMonth, makeMonthKey } from './financeEngine';
+import { formatCurrency } from './formatters';
 import { getFrequentExpenses } from './frequentExpenses';
+import { addMonths } from './recurrence';
 import { mergeStates } from './stateMerge';
 
 /** Generatore ripetibile, così il file per l'orologio cambia solo se cambiano i calcoli. */
@@ -153,6 +156,57 @@ test("i calcoli dell'orologio partono dagli stessi risultati della PWA", async (
   // Se cambia, aggiorna con `npx vitest run -u` e adegua watch/core/.../Engine.kt
   await expect(JSON.stringify(cases) + '\n').toMatchFileSnapshot(
     '../../watch/core/src/test/resources/parity.json'
+  );
+});
+
+/** Come Home: mese in corso e mese prima. */
+function curiosityCase(seed: number) {
+  const r = createRandom(seed);
+  const today = `2030-${String(r.int(1, 12)).padStart(2, '0')}-${String(r.int(1, 28)).padStart(2, '0')}`;
+  const month = today.slice(0, 7);
+  const keywordRules = [
+    { id: 'k1', keyword: 'BAR', categoria: 'Svago' },
+    { id: 'k2', keyword: 'pac', categoria: 'Investimenti' },
+  ];
+  const names = [...NAMES, 'Farmacia', 'Caffè', 'CAFFÈ', 'Noleggio 😀'];
+  const months: Record<string, MonthData> = {};
+  for (const key of [month, addMonths(month, -1), addMonths(month, -2)]) {
+    if (r.chance(0.1)) continue;
+    months[key] = {
+      ...createEmptyMonth(Number(key.slice(0, 4)), Number(key.slice(5))),
+      uscite: Array.from({ length: r.int(0, 12) }, (_, n): Expense => ({
+        id: `e-${key}-${n}`,
+        data: r.chance(0.15) ? null : `${key}-${String(r.int(1, 28)).padStart(2, '0')}`,
+        descrizione: r.pick(names),
+        importo: r.chance(0.05) ? -r.money(1, 30) : r.pick([r.money(1, 60), r.int(5, 40), r.money(100, 2500)]),
+        tipologia: 'ORDINARIA',
+        catManuale: r.chance(0.6) ? r.pick([...CATEGORIES, 'Salute', 'Università']) : null,
+        isInvestimento: r.chance(0.05),
+      })),
+    };
+  }
+  const state = { settings: {}, months, keywordRules } as unknown as FinanceState;
+  const pool = tutteLeCuriosita(state, [month, addMonths(month, -1)], today);
+  const scelta = scegliCuriosita(pool, today, 'home');
+  return {
+    today,
+    state,
+    expected: {
+      quante: pool.length,
+      scelta: scelta && {
+        id: scelta.id, icon: scelta.icon, colore: coloreCuriosita(scelta.id), testo: scelta.testo,
+        // Lo spazio unificatore di Intl non conta
+        spesa: `${formatCurrency(scelta.importo)} ${scelta.dove}.`.replace(/\u00a0/g, ' '),
+      },
+    },
+  };
+}
+
+test('il widget Android mostra la stessa curiosità della Home', async () => {
+  const cases = Array.from({ length: 200 }, (_, i) => curiosityCase(i + 1));
+  // Se cambia, aggiorna con `npx vitest run -u` e adegua watch/core/.../Curiosita.kt
+  await expect(JSON.stringify(cases) + '\n').toMatchFileSnapshot(
+    '../../watch/core/src/test/resources/curiosita.json'
   );
 });
 

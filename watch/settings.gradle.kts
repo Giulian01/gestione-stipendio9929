@@ -12,4 +12,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "gestione-stipendio-orologio"
-include(":core", ":app")
+include(":core", ":app", ":phone")

@@ -43,13 +43,13 @@ data class ComputedMonth(
 /** Math.round di JavaScript: i mezzi centesimi vanno verso l'alto anche se negativi. */
 private fun round2(value: Double) = floor(value * 100 + 0.5) / 100
 
-private const val JS_SPACE = "[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]"
+internal const val JS_SPACE = "[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]"
 private val SPACES = Regex("$JS_SPACE+")
 private val TYPO = Regex("\\brevolout\\b", RegexOption.IGNORE_CASE)
 
 fun normalizeTypo(text: String): String = text.replace(SPACES, " ").trim(' ').replace(TYPO, "Revolut")
 
-private fun normalizeKey(text: String) = normalizeTypo(text).lowercase(Locale.ROOT)
+internal fun normalizeKey(text: String) = normalizeTypo(text).lowercase(Locale.ROOT)
 
 fun monthKeyOf(date: LocalDate): String = YearMonth.from(date).toString()
 

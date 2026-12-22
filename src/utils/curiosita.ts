@@ -22,6 +22,8 @@ export interface Curiosita {
   id: string;
   cosa: string;
   soggetto: string;
+  /** Mese e soggetto. */
+  spesa: string;
   importo: number;
   /** "in Benzina a novembre" */
   dove: string;
@@ -256,6 +258,7 @@ export function tutteLeCuriosita(
           id: `${monthKey}|${key}|${cosa.id}`,
           cosa: cosa.id,
           soggetto: key,
+          spesa: `${monthKey}|${key}`,
           importo: totale,
           dove: `${preposizione} ${nome} ${nomeMeseConA(monthKey)}`,
           testo,
@@ -268,40 +271,50 @@ export function tutteLeCuriosita(
   return result;
 }
 
-/** Quando è stata mostrata ogni curiosità: una data, oppure "saltata". */
-export type Viste = Record<string, string>;
-export const SALTATA = 'saltata';
+const COLORI = ['#ffd43b', '#6ee7b7', '#7dd3fc', '#fdba74', '#fda4af'];
+
+/** Sempre lo stesso per la stessa curiosità. */
+export function coloreCuriosita(id: string): string {
+  return COLORI[[...id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % COLORI.length];
+}
+
+export type Posto = 'home' | 'mese';
+
+/** Sposta la scelta lontano da quella dei giorni vicini: primo, così passa per ogni cosa. */
+const SALTO = 1009;
+const PARTENZA: Record<Posto, number> = { home: 0, mese: 3511 };
 
 function hash(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   h ^= h >>> 15;
-  return ((Math.imul(h, 2246822507) >>> 0) % 100_000) / 100_000;
+  return Math.imul(h, 2246822507) >>> 0;
+}
+
+/** Ordine mescolato ma sempre uguale, su ogni dispositivo. */
+function mescola(testi: Iterable<string>): string[] {
+  return [...new Set(testi)].sort((a, b) => hash(a) - hash(b) || (a < b ? -1 : 1));
 }
 
 /**
- * Una curiosità per oggi: sempre la stessa fino a domani, mai una già vista finché ce ne sono di
- * nuove, e di preferenza su cose e spese non raccontate da poco.
+ * Una curiosità per oggi. Dipende solo dalle spese e dalla data, così telefono, computer e widget
+ * Android mostrano la stessa. Ogni giorno passa alla cosa successiva; quando le cose ricominciano
+ * cambia la spesa raccontata, quindi una coppia torna solo dopo averle provate tutte.
+ * `saltate` è quante volte oggi si è chiesta un'altra.
  */
 export function scegliCuriosita(
   pool: Curiosita[],
-  viste: Viste,
   today: string,
-  posto: string,
+  posto: Posto,
+  saltate = 0,
 ): Curiosita | null {
-  const passate = Object.entries(viste).filter(([, quando]) => quando !== today);
-  const gia = new Set(passate.map(([id]) => id));
-  const nuove = pool.filter((c) => !gia.has(c.id));
-  const uso = new Map<string, number>();
-  for (const [id] of passate.slice(-20)) {
-    const [, soggetto, cosa] = id.split('|');
-    for (const key of [soggetto, cosa]) uso.set(key, (uso.get(key) ?? 0) + 1);
-  }
-  const voto = (c: Curiosita) =>
-    (uso.get(c.cosa) ?? 0) + (uso.get(c.soggetto) ?? 0) * 0.5 + hash(`${today}|${posto}|${c.id}`);
-  const scelta = nuove.length > 0 ? nuove : pool;
-  return scelta.reduce<Curiosita | null>(
-    (best, c) => (!best || voto(c) < voto(best) ? c : best),
-    null,
-  );
+  if (pool.length === 0) return null;
+  const giorno = Date.parse(today) / 86_400_000 + PARTENZA[posto] + saltate * SALTO;
+  const cose = mescola(pool.map((c) => c.cosa));
+  const turno = giorno % cose.length;
+  const giro = Math.floor(giorno / cose.length);
+  const conCosa = pool.filter((c) => c.cosa === cose[turno]);
+  const spese = mescola(conCosa.map((c) => c.spesa));
+  const spesa = spese[(turno + giro) % spese.length];
+  return conCosa.find((c) => c.spesa === spesa)!;
 }

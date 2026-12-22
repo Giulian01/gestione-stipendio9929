@@ -1,0 +1,9 @@
+<resources>
+    <color name="fondo">#F0F1F1</color>
+    <color name="card">#FFFFFF</color>
+    <color name="testo">#141515</color>
+    <color name="accento">#047857</color>
+    <color name="su_accento">#FFFFFF</color>
+    <color name="inchiostro">#141515</color>
+    <color name="icona_sfondo">#FFD43B</color>
+</resources>

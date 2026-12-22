@@ -1,0 +1,137 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:id="@+id/contenuto"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/margine">
+
+        <TextView
+            android:id="@+id/titolo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:accessibilityHeading="true"
+            android:fontFamily="@font/host_grotesk_bold"
+            android:textColor="@color/testo"
+            android:textSize="30sp" />
+
+        <TextView
+            android:id="@+id/spiegazione"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:fontFamily="@font/host_grotesk"
+            android:textColor="@color/testo"
+            android:textSize="17sp" />
+
+        <FrameLayout
+            android:id="@+id/anteprima"
+            android:layout_width="match_parent"
+            android:layout_height="168dp"
+            android:layout_marginTop="24dp" />
+
+        <TextView
+            android:id="@+id/messaggio"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:accessibilityLiveRegion="polite"
+            android:fontFamily="@font/host_grotesk_bold"
+            android:textColor="@color/testo"
+            android:textSize="17sp" />
+
+        <LinearLayout
+            android:id="@+id/dati_client"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/sfondo_neutro"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/host_grotesk_bold"
+                android:textColor="@color/testo"
+                android:textSize="15sp"
+                android:text="@string/nome_pacchetto" />
+
+            <TextView
+                android:id="@+id/pacchetto"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textIsSelectable="true"
+                android:fontFamily="@font/host_grotesk"
+                android:textColor="@color/testo"
+                android:textSize="16sp" />
+
+            <Button
+                android:id="@+id/copia_pacchetto"
+                style="@style/Bottone.Secondario"
+                android:text="@string/copia" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:fontFamily="@font/host_grotesk_bold"
+                android:textColor="@color/testo"
+                android:textSize="15sp"
+                android:text="@string/impronta" />
+
+            <TextView
+                android:id="@+id/firma"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textIsSelectable="true"
+                android:fontFamily="@font/host_grotesk"
+                android:textColor="@color/testo"
+                android:textSize="16sp" />
+
+            <Button
+                android:id="@+id/copia_firma"
+                style="@style/Bottone.Secondario"
+                android:text="@string/copia" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/collega"
+            style="@style/Bottone"
+            android:text="@string/collega" />
+
+        <Button
+            android:id="@+id/aggiungi"
+            style="@style/Bottone"
+            android:text="@string/aggiungi" />
+
+        <Button
+            android:id="@+id/altro_account"
+            style="@style/Bottone.Secondario"
+            android:text="@string/altro_account" />
+
+        <Button
+            android:id="@+id/aggiorna"
+            style="@style/Bottone.Secondario"
+            android:text="@string/aggiorna" />
+
+        <Button
+            android:id="@+id/scollega"
+            style="@style/Bottone.Secondario"
+            android:text="@string/scollega" />
+
+        <TextView
+            android:id="@+id/ultima_lettura"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:fontFamily="@font/host_grotesk"
+            android:textColor="@color/testo"
+            android:textSize="15sp" />
+    </LinearLayout>
+</ScrollView>

@@ -1,0 +1,4 @@
+<resources>
+    <dimen name="angolo_widget">20dp</dimen>
+    <dimen name="margine">24dp</dimen>
+</resources>
