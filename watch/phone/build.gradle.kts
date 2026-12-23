@@ -21,6 +21,8 @@ android {
         versionName = "1.1"
     }
 
+    sourceSets["main"].res.srcDir("../comuni/res")
+
     signingConfigs {
         if (signingFile != null) create("release") {
             val props = Properties().apply { signingFile.inputStream().use(::load) }

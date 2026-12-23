@@ -1,21 +1,19 @@
 package it.gestionestipendio.watch
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.wear.compose.material3.AppScaffold
 import com.github.takahirom.roborazzi.captureRoboImage
 import it.gestionestipendio.watch.core.DeviceCode
-import it.gestionestipendio.watch.core.Snapshot
-import it.gestionestipendio.watch.core.parseState
 import java.time.LocalDate
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -31,21 +29,8 @@ import org.robolectric.annotation.GraphicsMode
 class AppTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
-    private val today = LocalDate.of(2030, 12, 21)
-
-    private fun snapshot(salary: String? = """{"data":"2030-12-24","monthKey":"2031-01"}""", waiting: Int = 0): Snapshot {
-        fun expense(id: Int, day: Int, name: String, amount: Double) =
-            """{"id":"$id","data":"2030-12-$day","descrizione":"$name","importo":$amount,"tipologia":"ORDINARIA","catManuale":null,"isInvestimento":false}"""
-        val json = """{"settings":{"saldoInizialePrimoMese":100,"mostraLiquiditaNetta":false${salary?.let { ""","stipendioAtteso":$it""" }.orEmpty()}},
-            "categories":[{"nome":"Cibo"},{"nome":"Svago"}],"keywordRules":[{"keyword":"caff","categoria":"Cibo"}],
-            "months":{"2030-12":{"bustaPaga":1400,"paghetta":0,"altreEntrate":[],"uscite":[
-            ${expense(1, 10, "Caffè", 1.2)},${expense(2, 11, "Caffè", 1.2)},${expense(3, 12, "Caffè", 1.2)},${expense(4, 20, "Supermercato", 54.4)}]}},
-            "recurring":[],"debts":[]}"""
-        return Snapshot(parseState(Json.parseToJsonElement(json).jsonObject), 1_923_000_000_000, waiting)
-    }
-
     private fun ui(change: UiState.() -> UiState = { this }) =
-        UiState(ready = true, configured = true, loggedIn = true, snapshot = snapshot(), today = today).change()
+        UiState(ready = true, configured = true, loggedIn = true, snapshot = sampleSnapshot(), today = SAMPLE_DAY).change()
 
     private fun show(content: @androidx.compose.runtime.Composable () -> Unit) =
         rule.setContent { WatchTheme { AppScaffold { content() } } }
@@ -53,19 +38,35 @@ class AppTest {
     /** Le immagini servono solo a chi controlla la grafica: finiscono in build/schermate. */
     private fun picture(name: String) = rule.onRoot().captureRoboImage("build/schermate/$name.png")
 
+    private fun scrollTo(text: String) = rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+
     @Test
-    fun `la prima schermata mostra quanto si puo spendere`() {
-        show { HomeScreen(ui { copy(snapshot = snapshot(waiting = 1)) }, {}, {}, {}) }
-        // (100 + 1400 - 58) / 3 giorni
-        rule.onNodeWithText(formatEuro(1442.0 / 3)).assertIsDisplayed()
-        rule.onNodeWithText("Per 3 giorni").assertIsDisplayed()
-        picture("home")
+    fun `scorrendo si leggono tutte le informazioni generali`() {
+        var others = 0
+        show { HomeScreen(ui(), {}, {}, { others++ }) }
+        rule.onNodeWithText("342,00\u00a0€").assertIsDisplayed()
+        rule.onNodeWithText("spesi a dicembre").assertIsDisplayed()
+        picture("home-1")
+        // (100 + 1400 - 342) / 3 giorni
+        scrollTo("386,00\u00a0€")
+        picture("home-2")
+        scrollTo("allo stipendio")
+        scrollTo("Sul conto")
+        rule.onNodeWithText("1.158,00\u00a0€").assertIsDisplayed()
+        picture("home-3")
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("Un'altra curiosità"))
+        rule.onNodeWithContentDescription("Un'altra curiosità").performClick()
+        assertEquals(1, others)
+        picture("home-4")
+        scrollTo("Aggiorna")
+        picture("home-5")
     }
 
     @Test
-    fun `senza data dello stipendio mostra il saldo e dice dove impostarla`() {
-        show { HomeScreen(ui { copy(snapshot = snapshot(salary = null)) }, {}, {}, {}) }
-        rule.onNodeWithText(formatEuro(1442.0)).assertIsDisplayed()
+    fun `senza data dello stipendio mostra il conto e dice dove impostarla`() {
+        show { HomeScreen(ui { copy(snapshot = sampleSnapshot(salary = null)) }, {}, {}, {}) }
+        scrollTo("Sul conto")
+        rule.onNodeWithText("Scegli la data dello stipendio dal telefono").assertIsDisplayed()
         picture("home-senza-data")
     }
 
@@ -79,40 +80,31 @@ class AppTest {
     }
 
     @Test
-    fun `il tastierino accetta centesimi e corregge gli errori`() {
-        var amount = 0.0
-        show { AmountScreen(Draft("Caffè")) { amount = it } }
-        rule.onNodeWithText("OK").assertIsNotEnabled()
-        for (key in listOf("1", "2", ",", "5", "7", "9")) rule.onNodeWithText(key).performClick()
-        rule.onNodeWithText("12,57 €").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Cancella").performClick()
-        rule.onNodeWithText("OK").assertIsEnabled()
-        picture("importo")
-        rule.onNodeWithText("OK").performClick()
-        assertEquals(12.5, amount, 0.0)
-    }
-
-    @Test
-    fun `la conferma propone la categoria riconosciuta`() {
-        var saved = false
-        show { ConfirmScreen(ui { copy(draft = Draft("Caffè", 1.2)) }, {}, {}, {}, { saved = true }) }
-        rule.onNodeWithContentDescription("Cambia categoria: Cibo").assertIsDisplayed()
-        rule.onNodeWithText("Salva").assertIsDisplayed()
-        picture("conferma")
-        rule.onNodeWithText("Salva").performClick()
-        assertEquals(true, saved)
-    }
-
-    @Test
-    fun `aggiungi elenca le spese frequenti`() {
-        show { AddScreen(ui(), {}, {}, {}) }
-        rule.onNodeWithText("Detta", useUnmergedTree = true).assertIsDisplayed()
-        picture("aggiungi")
-    }
-
-    @Test
     fun `sul quadrante l'importo e arrotondato per difetto`() {
         assertEquals("€25", formatShortEuro(25.99))
         assertEquals("€0", formatShortEuro(0.0))
+    }
+
+    @Test
+    fun `le parole seguono la situazione dello stipendio`() {
+        fun summary(day: String, start: Int = 100, today: LocalDate = SAMPLE_DAY) =
+            Summary(sampleSnapshot("""{"data":"$day","monthKey":"2031-01"}""", start), today)
+        assertEquals("giorno allo stipendio", summary("2030-12-22").payday!!.label)
+        assertEquals("Oggi", summary("2030-12-21").payday!!.big)
+        assertEquals("Puoi spendere ancora", summary("2030-12-21").headline.title)
+        val late = summary("2030-12-19").payday!!
+        assertEquals("2 giorni di ritardo, Previsto giovedì 19\u00a0dicembre", "${late.big} ${late.label}, ${late.date}")
+        // 100 euro in meno di quelli che servono
+        assertEquals(Headline("Mancano", 100.0, "per arrivare allo stipendio", missing = true), summary("2030-12-24", -1158).headline)
+        assertEquals(null, summary("2030-12-24").staleNote)
+        assertEquals("Dati fermi al 21\u00a0dicembre", summary("2030-12-30", today = SAMPLE_DAY.plusDays(3)).staleNote)
+    }
+
+    @Test
+    fun `gli spicchi riempiono il cerchio e anche i piccoli si vedono`() {
+        val arcs = ringArcs(listOf(Slice("a", 990.0, "#000000"), Slice("b", 9.0, "#000000"), Slice("c", 1.0, "#000000")), gap = 10f)
+        assertEquals(360f, arcs.last().start + arcs.last().sweep + 5f, 0.01f)
+        assertEquals(true, arcs.all { it.sweep > 1f } && arcs[0].sweep > 300f)
+        assertEquals(listOf(Arc(0f, 360f, "#000000")), ringArcs(listOf(Slice("a", 1.0, "#000000")), gap = 10f))
     }
 }

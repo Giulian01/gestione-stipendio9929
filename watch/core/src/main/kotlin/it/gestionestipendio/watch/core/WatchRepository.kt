@@ -4,27 +4,18 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
-import java.time.Instant
-import kotlin.random.Random
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
-/** Su Drive non c'è ancora il file: lo crea la PWA, mai l'orologio. */
+/** Su Drive non c'è ancora il file: lo crea la PWA. */
 class SyncFileMissing : Exception("Su Google Drive non ci sono ancora dati. Sincronizza prima dal telefono.")
 
-data class Snapshot(
-    val state: FinanceState,
-    val syncedAtMillis: Long,
-    /** Spese che esistono solo sull'orologio. */
-    val waiting: Int,
-)
+data class Snapshot(val state: FinanceState, val syncedAtMillis: Long)
 
-/** Dati sull'orologio e sincronizzazione con Drive. Le chiamate di rete bloccano il thread. */
+/** Copia dei dati sull'orologio, letta da Drive e mai riscritta lì. Le chiamate di rete bloccano il thread. */
 class WatchRepository(
     private val dir: File,
     private val auth: GoogleAuth = GoogleAuth(),
@@ -101,22 +92,10 @@ class WatchRepository(
 
     private fun payload(): JsonObject? = read("payload.json")?.let(::parsePayload)
 
-    private fun pending(): List<PendingExpense> =
-        read("pending.json")?.let { text -> Json.parseToJsonElement(text).jsonArray.map { PendingExpense.fromJson(it.jsonObject) } }.orEmpty()
-
-    private fun writePending(items: List<PendingExpense>) = write("pending.json", JsonArray(items.map { it.toJson() }).toString())
-
     fun snapshot(): Snapshot? = synchronized(dataLock) {
         val payload = payload() ?: return null
-        val pending = pending()
         val syncedAt = readObject("synced.json")?.number("at")?.toLong() ?: 0L
-        Snapshot(parseState(withPending(payload, pending)), syncedAt, notUploaded(payload, pending))
-    }
-
-    /** Salva subito sull'orologio; il caricamento avviene con la prossima sincronizzazione. */
-    fun add(input: NewExpense, today: java.time.LocalDate): PendingExpense = synchronized(dataLock) {
-        val rules = payload()?.let { parseState(stateOf(it)).rules }.orEmpty()
-        createExpense(input, today, rules, clock(), randomSuffix(4)).also { writePending(pending() + it) }
+        Snapshot(parseState(stateOf(payload)), syncedAt)
     }
 
     fun sync() {
@@ -133,21 +112,10 @@ class WatchRepository(
 
     private fun syncOnce(token: String) {
         val fileId = drive.findFile(token) ?: throw SyncFileMissing()
-        val remote = parsePayload(drive.download(token, fileId))
-        val now = clock()
-        val plan = synchronized(dataLock) {
-            val plan = planSync(remote, pending(), newRevision(now, randomSuffix(6)), Instant.ofEpochMilli(now))
-            // Salvata prima di caricare: se la risposta si perde, la prossima volta si sa quale versione cercare
-            writePending(plan.pending)
-            plan
-        }
-        plan.upload?.let { drive.upload(token, fileId, it.toString()) }
+        val payload = parsePayload(drive.download(token, fileId))
         synchronized(dataLock) {
-            write("payload.json", plan.payload.toString())
-            write("synced.json", buildJsonObject { put("at", now) }.toString())
+            write("payload.json", payload.toString())
+            write("synced.json", buildJsonObject { put("at", clock()) }.toString())
         }
     }
-
-    private fun randomSuffix(length: Int) =
-        (1..length).map { "0123456789abcdefghijklmnopqrstuvwxyz"[Random.nextInt(36)] }.joinToString("")
 }

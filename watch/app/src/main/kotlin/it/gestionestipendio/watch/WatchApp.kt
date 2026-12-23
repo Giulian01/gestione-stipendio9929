@@ -22,6 +22,7 @@ import it.gestionestipendio.watch.core.OAuthClient
 import it.gestionestipendio.watch.core.WatchRepository
 import java.io.File
 import java.io.IOException
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -40,9 +41,22 @@ open class WatchApp : Application() {
 
 val Context.repository: WatchRepository get() = (applicationContext as WatchApp).repository
 
-/** Ridisegna riquadro e quadrante dopo ogni cambiamento dei dati. */
+/** Quante volte oggi è stata chiesta un'altra curiosità; da domani si riparte, come sul telefono. */
+class SkippedCuriosities(context: Context) {
+    private val prefs = context.getSharedPreferences("curiosita", Context.MODE_PRIVATE)
+
+    fun on(day: LocalDate): Int = if (prefs.getString("giorno", null) == day.toString()) prefs.getInt("saltate", 0) else 0
+
+    fun set(day: LocalDate, count: Int) = prefs.edit().putString("giorno", day.toString()).putInt("saltate", count).apply()
+}
+
+fun Context.summary(today: LocalDate = LocalDate.now()): Summary? =
+    repository.snapshot()?.let { Summary(it, today, SkippedCuriosities(this).on(today)) }
+
+/** Ridisegna riquadri e quadrante dopo ogni cambiamento dei dati. */
 fun refreshSurfaces(context: Context) {
-    TileService.getUpdater(context).requestUpdate(BudgetTileService::class.java)
+    val updater = TileService.getUpdater(context)
+    for (tile in TILES) updater.requestUpdate(tile)
     ComplicationDataSourceUpdateRequester
         .create(context, ComponentName(context, BudgetComplicationService::class.java))
         .requestUpdateAll()
@@ -71,7 +85,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         fun runSoon(context: Context) {
             WorkManager.getInstance(context).enqueueUniqueWork(
                 "sincronizza",
-                ExistingWorkPolicy.APPEND_OR_REPLACE,
+                ExistingWorkPolicy.KEEP,
                 OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(online).build(),
             )
         }

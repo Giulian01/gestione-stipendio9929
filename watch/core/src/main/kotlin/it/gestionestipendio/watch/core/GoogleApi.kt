@@ -2,7 +2,6 @@ package it.gestionestipendio.watch.core
 
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.ProtocolException
 import java.net.URI
 import java.net.URLEncoder
 import kotlinx.serialization.json.Json
@@ -43,13 +42,7 @@ sealed interface PollResult {
 private fun request(url: String, method: String = "GET", token: String? = null, type: String? = null, body: String? = null): String {
     val connection = URI(url).toURL().openConnection() as HttpURLConnection
     try {
-        try {
-            connection.requestMethod = method
-        } catch (_: ProtocolException) {
-            // Android accetta PATCH, la JVM dei test no: Google documenta questa alternativa
-            connection.requestMethod = "POST"
-            connection.setRequestProperty("X-HTTP-Method-Override", method)
-        }
+        connection.requestMethod = method
         connection.connectTimeout = 20_000
         connection.readTimeout = 30_000
         connection.useCaches = false
@@ -136,7 +129,7 @@ class GoogleAuth(private val baseUrl: String = "https://oauth2.googleapis.com") 
     }
 }
 
-/** Le stesse chiamate di googleDriveSync.ts, senza la creazione del file. */
+/** Le letture di googleDriveSync.ts: da qui il file non si scrive mai. */
 class DriveApi(private val baseUrl: String = "https://www.googleapis.com") {
     fun findFile(token: String): String? {
         val q = URLEncoder.encode("name='$SYNC_FILENAME' and trashed=false", "UTF-8")
@@ -146,11 +139,4 @@ class DriveApi(private val baseUrl: String = "https://www.googleapis.com") {
 
     fun download(token: String, fileId: String): String =
         request("$baseUrl/drive/v3/files/$fileId?alt=media", token = token)
-
-    fun upload(token: String, fileId: String, body: String) {
-        request(
-            "$baseUrl/upload/drive/v3/files/$fileId?uploadType=media&fields=id", "PATCH", token,
-            "application/json; charset=UTF-8", body,
-        )
-    }
 }

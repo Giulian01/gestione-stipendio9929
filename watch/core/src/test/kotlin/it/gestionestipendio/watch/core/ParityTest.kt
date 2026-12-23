@@ -31,17 +31,22 @@ class ParityTest {
             val byCategory = e.obj("byCategory")!!
             assertEquals(byCategory.keys, m.byCategory.keys)
             for (key in byCategory.keys) assertEquals(byCategory.number(key), m.byCategory.getValue(key), 1e-9)
+            val slices = spendSlices(m.byCategory)
+            assertEquals(e.objects("anello").map { it.text("label") }, slices.map { it.label })
+            for ((a, b) in e.objects("anello").zip(slices)) assertEquals(a.number("value"), b.value, 1e-9)
         }
-        assertEquals(expected.number("saldoHome"), homeBalance(state, timeline), 1e-9)
     }
 
     @Test
     fun `quanto si puo spendere al giorno coincide`() = eachCase { expected, state, today ->
         val e = expected.obj("budget")
         val salary = state.stipendioAtteso
+        val timeline = computeTimeline(state)
+        val budget = salary?.let { computeDailyBudget(state, timeline, it, today) }
+        assertEquals(expected.number("sulConto"), accountBalance(state, timeline, budget), 1e-9)
         assertEquals(e == null, salary == null)
-        if (e == null || salary == null) return@eachCase
-        val b = computeDailyBudget(state, computeTimeline(state), salary, today)
+        val b = budget ?: return@eachCase
+        e!!
         assertEquals(e.number("saldo"), b.saldo, 1e-9)
         assertEquals(e.number("debiti"), b.debiti, 1e-9)
         assertEquals(e.number("risparmi"), b.risparmi, 1e-9)
@@ -52,18 +57,5 @@ class ParityTest {
         assertEquals(e.number("daysLate").toInt(), b.daysLate)
         assertEquals(e.present("alGiorno") == null, b.alGiorno == null)
         assertEquals(e.number("alGiorno"), b.alGiorno ?: 0.0, 1e-9)
-    }
-
-    @Test
-    fun `le spese frequenti coincidono`() = eachCase { expected, state, today ->
-        val e = expected.objects("frequenti").map {
-            FrequentExpense(
-                it.text("descrizione")!!,
-                it.present("importo")?.let { _ -> it.number("importo") },
-                it.text("tipologia")!!,
-                it.text("catManuale"),
-            )
-        }
-        assertEquals(e, frequentExpenses(state, monthKeyOf(today)))
     }
 }

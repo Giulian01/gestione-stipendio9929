@@ -20,11 +20,14 @@ android {
         applicationId = "it.gestionestipendio.watch"
         minSdk = 30
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 3
+        versionName = "0.3"
         buildConfigField("String", "GOOGLE_AUTH_URL", "\"https://oauth2.googleapis.com\"")
         buildConfigField("String", "GOOGLE_API_URL", "\"https://www.googleapis.com\"")
     }
+
+    // Icone delle curiosità e carattere, gli stessi del widget per il telefono
+    sourceSets["main"].res.srcDir("../comuni/res")
 
     signingConfigs {
         if (signingFile != null) create("release") {
@@ -81,8 +84,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
     implementation("androidx.wear.compose:compose-material3:1.6.2")
     implementation("androidx.wear.compose:compose-foundation:1.6.2")
-    implementation("androidx.wear.compose:compose-navigation:1.6.2")
-    implementation("androidx.wear:wear-input:1.2.0")
     implementation("androidx.wear:wear-remote-interactions:1.1.0")
     implementation("androidx.work:work-runtime-ktx:2.10.5")
     implementation("androidx.concurrent:concurrent-futures:1.3.0")
@@ -99,5 +100,7 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.50.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.50.0")
     testImplementation("androidx.compose.ui:ui-test-junit4:1.9.4")
+    // Disegna i riquadri nei test: le sue risorse devono stare nell'app di prova
+    debugImplementation("androidx.wear.tiles:tiles-renderer:1.6.2")
     debugImplementation("androidx.compose.ui:ui-test-manifest:1.9.4")
 }

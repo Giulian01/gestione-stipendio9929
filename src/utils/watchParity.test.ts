@@ -1,15 +1,13 @@
 // Dati inventati: non inserire qui dati personali reali.
 import { expect, test } from 'vitest';
 import type { Expense, ExtraIncome, FinanceState, MonthData, RecurringItem } from '../types/finance';
-import watchSync from '../../watch/core/src/test/resources/sync.json';
 import { createBalanceRestart } from './balanceRestart';
 import { coloreCuriosita, scegliCuriosita, tutteLeCuriosita } from './curiosita';
 import { computeDailyBudget, nextMonthKey } from './dailyBudget';
 import { computeTimeline, createEmptyMonth, makeMonthKey } from './financeEngine';
 import { formatCurrency } from './formatters';
-import { getFrequentExpenses } from './frequentExpenses';
 import { addMonths } from './recurrence';
-import { mergeStates } from './stateMerge';
+import { spendSlices } from './spendRing';
 
 /** Generatore ripetibile, così il file per l'orologio cambia solo se cambiano i calcoli. */
 function createRandom(seed: number) {
@@ -135,6 +133,7 @@ function randomCase(seed: number, late = false) {
   if (late || r.chance(0.8)) state.settings.stipendioAtteso = expected;
 
   const timeline = computeTimeline(state);
+  const budget = state.settings.stipendioAtteso ? computeDailyBudget(state, timeline, expected, today) : null;
   const latest = timeline.orderedMonths.at(-1)?.saldoFinale ?? state.settings.saldoInizialePrimoMese;
   return {
     today,
@@ -142,10 +141,11 @@ function randomCase(seed: number, late = false) {
     expected: {
       months: timeline.orderedMonths.map(({ monthKey, usciteNette, bustaNelSaldo, saldoFinale, byCategory }) => ({
         monthKey, usciteNette, bustaNelSaldo, saldoFinale, byCategory,
+        anello: spendSlices(byCategory).map(({ label, value }) => ({ label, value })),
       })),
-      saldoHome: state.settings.mostraLiquiditaNetta ? latest - timeline.unpaidDebtsTotal : latest,
-      budget: state.settings.stipendioAtteso ? computeDailyBudget(state, timeline, expected, today) : null,
-      frequenti: getFrequentExpenses(state, today.slice(0, 7)),
+      // Come in HomeToday.tsx
+      sulConto: budget ? budget.saldo - budget.bustaNonArrivata : latest,
+      budget,
     },
   };
 }
@@ -209,22 +209,4 @@ test('il widget Android mostra la stessa curiosità della Home', async () => {
   await expect(JSON.stringify(cases) + '\n').toMatchFileSnapshot(
     '../../watch/core/src/test/resources/curiosita.json'
   );
-});
-
-test("una spesa aggiunta dall'orologio si unisce senza conflitti alle modifiche del telefono", () => {
-  const base = watchSync.remote.state as unknown as FinanceState;
-  const fromWatch = watchSync.uploaded.state as unknown as FinanceState;
-  const phone: FinanceState = structuredClone(base);
-  phone.months['2030-11'].uscite.push({
-    id: 'telefono', data: '2030-11-20', descrizione: 'Cinema', importo: 9,
-    tipologia: 'ORDINARIA', catManuale: null, isInvestimento: false,
-  });
-  phone.months['2030-12'] = { ...createEmptyMonth(2030, 12), paghetta: 20, ricorrentiGenerati: true };
-
-  const { state, conflicts } = mergeStates(base, phone, fromWatch);
-  expect(conflicts).toBe(0);
-  expect(state.months['2030-11'].uscite.map((u) => u.id)).toContain('telefono');
-  expect(state.months['2030-12']).toMatchObject({ paghetta: 20, ricorrentiGenerati: true });
-  expect(state.months['2030-12'].uscite).toEqual(fromWatch.months['2030-12'].uscite);
-  expect(watchSync.uploaded.history[0]).toBe(watchSync.remote.revision);
 });
