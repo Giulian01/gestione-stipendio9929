@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import it.gestionestipendio.watch.core.FinanceState
 import it.gestionestipendio.watch.core.parseState
 import java.io.File
+import java.time.LocalDate
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -24,6 +25,15 @@ class Dati(context: Context) {
     var problema: Problema?
         get() = prefs.getString("problema", null)?.let { name -> Problema.entries.find { it.name == name } }
         set(value) = prefs.edit { putString("problema", value?.name) }
+
+    /** Quante volte oggi è stata chiesta un'altra curiosità; da domani si riparte. */
+    fun saltate(today: LocalDate): Int =
+        if (prefs.getString("saltateIl", null) == today.toString()) prefs.getInt("saltate", 0) else 0
+
+    fun salta(today: LocalDate) = prefs.edit {
+        putInt("saltate", saltate(today) + 1)
+        putString("saltateIl", today.toString())
+    }
 
     fun leggi(): FinanceState? = runCatching {
         parseState(Json.parseToJsonElement(file.readFully().decodeToString()).jsonObject)

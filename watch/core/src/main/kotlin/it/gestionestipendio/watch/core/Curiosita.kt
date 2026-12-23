@@ -177,11 +177,15 @@ private fun hash(text: String): UInt {
 
 private fun mescola(testi: List<String>) = testi.distinct().sortedWith(compareBy(::hash).thenBy { it })
 
-/** La curiosità della Home per quel giorno, o null se non ci sono spese da raccontare. */
-fun curiositaDelGiorno(state: FinanceState, today: LocalDate): Curiosita? {
-    val pool = tutteLeCuriosita(state, today)
+private const val SALTO = 1009
+
+/**
+ * La curiosità della Home per quel giorno, o null se non ci sono spese da raccontare.
+ * [saltate] è quante volte oggi si è chiesta un'altra, come nella PWA.
+ */
+fun curiositaDelGiorno(pool: List<Curiosita>, today: LocalDate, saltate: Int = 0): Curiosita? {
     if (pool.isEmpty()) return null
-    val giorno = today.toEpochDay()
+    val giorno = today.toEpochDay() + saltate * SALTO
     val cose = mescola(pool.map { it.cosa })
     val turno = giorno % cose.size
     val giro = giorno / cose.size

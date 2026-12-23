@@ -3,16 +3,17 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/sfondo_giallo"
+    android:clipToPadding="false"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:padding="10dp">
 
     <ImageView
         android:id="@+id/icona"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:layout_marginStart="4dp"
-        android:layout_marginEnd="12dp"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_marginStart="2dp"
+        android:layout_marginEnd="10dp"
         android:importantForAccessibility="no"
         android:src="@drawable/ic_gallina" />
 
@@ -59,4 +60,15 @@
             android:textSize="16sp"
             android:text="@string/esempio_frase" />
     </LinearLayout>
+
+    <ImageView
+        android:id="@+id/altra"
+        android:layout_width="48dp"
+        android:layout_marginStart="-4dp"
+        android:layout_marginEnd="-6dp"
+        android:layout_height="48dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/altra"
+        android:padding="12dp"
+        android:src="@drawable/ic_altra" />
 </LinearLayout>

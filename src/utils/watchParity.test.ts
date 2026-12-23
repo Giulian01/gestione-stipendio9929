@@ -193,6 +193,7 @@ function curiosityCase(seed: number) {
     state,
     expected: {
       quante: pool.length,
+      saltandoTre: scegliCuriosita(pool, today, 'home', 3)?.id ?? null,
       scelta: scelta && {
         id: scelta.id, icon: scelta.icon, colore: coloreCuriosita(scelta.id), testo: scelta.testo,
         // Lo spazio unificatore di Intl non conta

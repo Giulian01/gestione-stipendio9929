@@ -89,6 +89,15 @@ class WidgetTest {
         return id
     }
 
+    /** Robolectric non consegna i broadcast ai receiver del manifest: si controlla il destinatario e lo si chiama. */
+    private fun consegna(comando: android.app.PendingIntent) {
+        assertTrue(shadowOf(comando).isBroadcast)
+        val intent = shadowOf(comando).savedIntent
+        val receiver = context.packageManager.getReceiverInfo(intent.component!!, 0).name
+        (Class.forName(receiver).getDeclaredConstructor().newInstance() as android.content.BroadcastReceiver).onReceive(context, intent)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+    }
+
     private fun vista(contenuto: Contenuto, forma: Forma, larghezza: Int, altezza: Int): View {
         val parent = FrameLayout(context)
         val view = disegna(context, contenuto, forma).apply(context, parent)
@@ -198,9 +207,31 @@ class WidgetTest {
         val sveglie = shadowOf(context.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms
         val attesa = LocalDate.now().plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
         assertEquals(listOf(attesa), sveglie.map { it.triggerAtMs })
-        context.sendBroadcast(Intent(context, CuriositaWidget::class.java).setAction(CuriositaWidget.MEZZANOTTE))
+        // Come se fosse passato un giorno: sul widget resta la curiosità di ieri finché non scatta la sveglia
+        app.dati.salta(LocalDate.now())
+        val nuova = contenuto(context, app.dati, LocalDate.now()) as Contenuto.DelGiorno
+        consegna(sveglie.single().operation!!)
         shadowOf(android.os.Looper.getMainLooper()).idle()
-        assertEquals(oggi.curiosita.frase, shadowOf(manager).getViewFor(id).testo(R.id.frase))
+        assertEquals(nuova.curiosita.frase, shadowOf(manager).getViewFor(id).testo(R.id.frase))
+    }
+
+    @Test
+    fun `il tasto mostra un'altra curiosita solo per oggi`() {
+        app.dati.salva(stato(), ora())
+        val id = aggiungiWidget()
+        val oggi = LocalDate.now()
+        val domani = contenuto(context, app.dati, oggi.plusDays(1))
+        val viste = mutableListOf(shadowOf(manager).getViewFor(id).testo(R.id.frase))
+        repeat(2) {
+            assertTrue(shadowOf(manager).getViewFor(id).findViewById<View>(R.id.altra).hasOnClickListeners())
+            assertTrue(shadowOf(manager).getViewFor(id).findViewById<View>(R.id.altra).hasOnClickListeners())
+            consegna(CuriositaWidget.comando(context, CuriositaWidget.ALTRA))
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            viste += shadowOf(manager).getViewFor(id).testo(R.id.frase)
+        }
+        assertEquals(3, viste.toSet().size)
+        assertEquals(2, app.dati.saltate(oggi))
+        assertEquals(domani, contenuto(context, app.dati, oggi.plusDays(1)))
     }
 
     @Test
