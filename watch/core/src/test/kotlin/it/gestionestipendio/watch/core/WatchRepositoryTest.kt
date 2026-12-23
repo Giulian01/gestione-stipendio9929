@@ -4,7 +4,6 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.nio.file.Files
-import java.time.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,18 +13,16 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
 
 /** Un Google finto: accesso con codice e un solo file su Drive. */
 class WatchRepositoryTest {
-    private var file: String? = Json.parseToJsonElement(javaClass.getResource("/sync.json")!!.readText())
-        .jsonObject.obj("remote").toString()
+    private val valid = """{"schemaVersion":1,"updatedAt":"x","revision":"r1","history":[],"state":{"settings":{"saldoInizialePrimoMese":100},
+        "categories":[],"keywordRules":[],"recurring":[],"debts":[],
+        "months":{"2030-11":{"bustaPaga":1000.10,"uscite":[{"id":"a","descrizione":"Bar","importo":12.30,"tipologia":"ORDINARIA"}]}}}}"""
+    private var file: String? = valid
     private val tokenReplies = ArrayDeque<Pair<Int, String>>()
     private val requests = mutableListOf<String>()
     private var validToken = "t1"
-    private var failUpload = false
-    private var beforeUpload: () -> Unit = {}
 
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { exchange -> exchange.handle() }
@@ -40,8 +37,7 @@ class WatchRepositoryTest {
 
     private fun HttpExchange.handle() {
         val body = requestBody.readBytes().decodeToString()
-        val method = requestHeaders.getFirst("X-HTTP-Method-Override") ?: requestMethod
-        requests += "$method ${requestURI.path} $body"
+        requests += "$requestMethod ${requestURI.path} $body"
         val path = requestURI.path
         if (path == "/device/code") {
             return reply(200, """{"device_code":"dc","user_code":"ABCD-EFGH","verification_url":"https://www.google.com/device","expires_in":1800,"interval":5}""")
@@ -50,11 +46,6 @@ class WatchRepositoryTest {
         if (requestHeaders.getFirst("Authorization") != "Bearer $validToken") return reply(401, "{}")
         when {
             path == "/drive/v3/files" -> reply(200, if (file == null) """{"files":[]}""" else """{"files":[{"id":"f1"}]}""")
-            path.startsWith("/upload/") && method == "PATCH" -> {
-                beforeUpload()
-                file = body
-                if (failUpload) reply(503, "") else reply(200, """{"id":"f1"}""")
-            }
             else -> reply(200, file!!)
         }
     }
@@ -65,7 +56,6 @@ class WatchRepositoryTest {
     private val dir = Files.createTempDirectory("orologio").toFile()
     private var now = 1_922_000_000_000
     private fun repository() = WatchRepository(dir, GoogleAuth(url), DriveApi(url)) { now }
-    private val today = LocalDate.of(2030, 12, 1)
     private fun granted(token: String = "t1") = 200 to """{"access_token":"$token","expires_in":3599,"refresh_token":"r"}"""
 
     private fun connected(): WatchRepository = repository().apply {
@@ -73,8 +63,6 @@ class WatchRepositoryTest {
         tokenReplies += granted()
         assertIs<PollResult.Granted>(pollLogin(startLogin()))
     }
-
-    private fun ids() = parseState(stateOf(parsePayload(file!!))).months.values.flatMap { m -> m.uscite.map { it.id } }
 
     @Test
     fun `collega l'account con il codice e resta collegato dopo un riavvio`() {
@@ -99,50 +87,6 @@ class WatchRepositoryTest {
     }
 
     @Test
-    fun `scarica, aggiunge una spesa e la carica una volta sola`() {
-        val repo = connected()
-        assertNull(repo.snapshot())
-        repo.sync()
-        assertEquals(1000.10 + 100 - 12.30, computeTimeline(repo.snapshot()!!.state).last().saldoFinale, 1e-9)
-
-        val added = repo.add(NewExpense("Bar", 1.2), today)
-        assertEquals(1, repo.snapshot()!!.waiting)
-        assertEquals(1.2, computeTimeline(repo.snapshot()!!.state).last().usciteNette, 1e-9)
-        assertEquals(listOf("a"), ids())
-        repeat(2) { repo.sync() }
-        assertEquals(listOf("a", added.id), ids())
-        assertEquals(1, requests.count { it.startsWith("PATCH") })
-        assertEquals(0, repository().snapshot()!!.waiting)
-    }
-
-    @Test
-    fun `una risposta persa non duplica la spesa`() {
-        val repo = connected()
-        repo.sync()
-        repo.add(NewExpense("Bar", 1.2), today)
-        failUpload = true
-        assertFailsWith<HttpFailure> { repo.sync() }
-        assertEquals(1, repo.snapshot()!!.waiting)
-        failUpload = false
-        repo.sync()
-        assertEquals(2, ids().size)
-        assertEquals(0, repo.snapshot()!!.waiting)
-    }
-
-    @Test
-    fun `una spesa scritta durante il caricamento non si perde`() {
-        val repo = connected()
-        repo.sync()
-        repo.add(NewExpense("Bar", 1.2), today)
-        beforeUpload = { repo.add(NewExpense("Cinema", 9.0), today) }
-        repo.sync()
-        beforeUpload = {}
-        assertEquals(1, repo.snapshot()!!.waiting)
-        repo.sync()
-        assertEquals(3, ids().size)
-    }
-
-    @Test
     fun `rinnova l'accesso da solo e lo richiede solo se Google lo ha revocato`() {
         val repo = connected()
         validToken = "t2"
@@ -157,13 +101,27 @@ class WatchRepositoryTest {
     }
 
     @Test
-    fun `senza file su Drive non ne crea uno, e un file rovinato non viene toccato`() {
+    fun `legge i dati e non scrive mai su Drive`() {
         val repo = connected()
+        assertNull(repo.snapshot())
+        repo.sync()
+        assertEquals(1000.10 + 100 - 12.30, computeTimeline(repo.snapshot()!!.state).last().saldoFinale, 1e-9)
+        assertEquals(now, repository().snapshot()!!.syncedAtMillis)
+        assertTrue(requests.filter { "/drive/" in it }.all { it.startsWith("GET") })
+    }
+
+    @Test
+    fun `se il file manca, e rovinato o e di una versione futura restano i dati di prima`() {
+        val repo = connected()
+        repo.sync()
         file = null
         assertFailsWith<SyncFileMissing> { repo.sync() }
-        file = "{}"
-        repo.add(NewExpense("Bar", 1.2), today)
-        assertFailsWith<InvalidSyncFile> { repo.sync() }
-        assertTrue(requests.none { it.startsWith("PATCH") })
+        for (bad in listOf("", "[]", "{}", """{"schemaVersion":1,"state":{"months":{}}}""")) {
+            file = bad
+            assertFailsWith<InvalidSyncFile> { repo.sync() }
+        }
+        file = valid.replace("\"schemaVersion\":1", "\"schemaVersion\":2")
+        assertFailsWith<UnsupportedSyncFile> { repo.sync() }
+        assertEquals(1, repo.snapshot()!!.state.months.size)
     }
 }

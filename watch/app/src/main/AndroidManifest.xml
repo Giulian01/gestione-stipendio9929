@@ -5,12 +5,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <queries>
-        <intent>
-            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
-        </intent>
-    </queries>
-
     <application
         android:name=".WatchApp"
         android:allowBackup="false"
@@ -38,23 +32,62 @@
         </activity>
 
         <service
-            android:name=".BudgetTileService"
+            android:name=".SummaryTile"
             android:exported="true"
-            android:label="@string/tile_label"
+            android:label="@string/tile_summary"
             android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
             <intent-filter>
                 <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
             </intent-filter>
             <meta-data
                 android:name="androidx.wear.tiles.PREVIEW"
-                android:resource="@drawable/tile_preview" />
+                android:resource="@drawable/anteprima_riepilogo" />
+        </service>
+
+        <service
+            android:name=".SpendingTile"
+            android:exported="true"
+            android:label="@string/tile_spending"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@drawable/anteprima_spese" />
+        </service>
+
+        <service
+            android:name=".SalaryTile"
+            android:exported="true"
+            android:label="@string/tile_salary"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@drawable/anteprima_stipendio" />
+        </service>
+
+        <service
+            android:name=".CuriosityTile"
+            android:exported="true"
+            android:label="@string/tile_curiosity"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@drawable/anteprima_curiosita" />
         </service>
 
         <service
             android:name=".BudgetComplicationService"
             android:exported="true"
             android:icon="@drawable/ic_wallet"
-            android:label="@string/tile_label"
+            android:label="@string/complication_label"
             android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
             <intent-filter>
                 <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />

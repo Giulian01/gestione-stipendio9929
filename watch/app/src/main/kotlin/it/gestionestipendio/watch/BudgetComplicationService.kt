@@ -11,26 +11,24 @@ import androidx.wear.watchface.complications.data.PlainComplicationText
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
-import java.time.LocalDate
+import it.gestionestipendio.watch.core.formatEuro
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class BudgetComplicationService : SuspendingComplicationDataSourceService() {
-    override fun getPreviewData(type: ComplicationType): ComplicationData? = build(type, "€25", "25,00 € al giorno")
+    override fun getPreviewData(type: ComplicationType): ComplicationData? = build(type, "€25", "Puoi spendere 25,00 €")
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
-        val summary = withContext(Dispatchers.IO) { repository.snapshot() }?.let { Summary(it, LocalDate.now()) }
-        val amount = summary?.principale
-        val long = when {
-            amount != null -> "${formatEuro(amount)} ${summary.unita}"
-            summary != null -> "Saldo ${formatEuro(summary.saldo)}"
-            else -> "Apri per collegare"
-        }
-        return build(request.complicationType, amount?.let(::formatShortEuro) ?: "--", long)
+        val summary = withContext(Dispatchers.IO) { summary() }
+        val headline = summary?.headline
+        // La cifra breve non ha parole accanto: quando i soldi mancano resta 0
+        val short = if (summary?.hasBudget != true) "--" else formatShortEuro(if (headline!!.missing) 0.0 else headline.amount)
+        val long = headline?.let { "${it.title} ${formatEuro(it.amount)}" } ?: "Apri per collegare"
+        return build(request.complicationType, short, long)
     }
 
     private fun build(type: ComplicationType, short: String, long: String): ComplicationData? {
-        val description = PlainComplicationText.Builder("Puoi spendere: $long").build()
+        val description = PlainComplicationText.Builder(long).build()
         val image = MonochromaticImage.Builder(Icon.createWithResource(this, R.drawable.ic_wallet)).build()
         val tap = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return when (type) {

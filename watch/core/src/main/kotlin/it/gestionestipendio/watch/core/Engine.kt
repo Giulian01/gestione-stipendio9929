@@ -24,14 +24,6 @@ data class DailyBudget(
     val alGiorno: Double?,
 )
 
-data class FrequentExpense(
-    val descrizione: String,
-    /** null se l'importo cambia sempre e va scritto. */
-    val importo: Double?,
-    val tipologia: String,
-    val catManuale: String?,
-)
-
 data class ComputedMonth(
     val monthKey: String,
     val usciteNette: Double,
@@ -223,30 +215,19 @@ fun computeDailyBudget(
 
 fun unpaidDebts(state: FinanceState): Double = state.debts.fold(0.0) { sum, d -> sum + residualDebt(d) }
 
-/** Il saldo mostrato in cima alla Home della PWA. */
-fun homeBalance(state: FinanceState, timeline: List<ComputedMonth>): Double {
-    val saldo = timeline.lastOrNull()?.saldoFinale ?: state.saldoIniziale
-    return if (state.mostraLiquiditaNetta) saldo - unpaidDebts(state) else saldo
-}
+/** "Sul conto" nella Home della PWA: la busta paga non ancora arrivata non è contata. */
+fun accountBalance(state: FinanceState, timeline: List<ComputedMonth>, budget: DailyBudget?): Double =
+    if (budget != null) budget.saldo - budget.bustaNonArrivata else timeline.lastOrNull()?.saldoFinale ?: state.saldoIniziale
 
-fun frequentExpenses(state: FinanceState, currentMonthKey: String, limit: Int = 6): List<FrequentExpense> {
-    val groups = linkedMapOf<String, MutableList<Movement>>()
-    for (month in state.months.values.filter { it.monthKey <= currentMonthKey }.sortedBy { it.monthKey }.takeLast(6)) {
-        for (u in month.uscite) {
-            val name = normalizeKey(u.descrizione)
-            if (name.isEmpty() || u.tipologia == "SI" || !u.recurringId.isNullOrEmpty() || u.isInvestimento || u.importo <= 0) continue
-            groups.getOrPut(name) { mutableListOf() } += u
-        }
-    }
-    return groups.values.filter { it.size >= 3 }.sortedByDescending { it.size }.take(limit).map { items ->
-        val latest = items.last()
-        FrequentExpense(latest.descrizione, usualAmount(items), latest.tipologia, latest.catManuale)
-    }
-}
+/** Uno spicchio del cerchio delle spese; più categorie solo in quello che raccoglie le più piccole. */
+data class SpendSlice(val label: String, val categories: List<String>, val value: Double)
 
-private fun usualAmount(items: List<Movement>): Double? {
-    val counts = items.groupingBy { it.importo }.eachCount()
-    var best = items.first().importo
-    for (item in items) if (counts.getValue(item.importo) >= counts.getValue(best)) best = item.importo
-    return best.takeIf { counts.getValue(it) * 2 >= items.size }
+/** Come spendSlices in src/utils/spendRing.ts. */
+fun spendSlices(byCategory: Map<String, Double>, max: Int = 6): List<SpendSlice> {
+    val slices = byCategory.entries.filter { it.value >= 0.005 }.sortedByDescending { it.value }
+        .map { SpendSlice(it.key, listOf(it.key), it.value) }
+    if (slices.size <= max) return slices
+    val rest = slices.drop(max - 1)
+    return slices.take(max - 1) +
+        SpendSlice("Altre ${rest.size} categorie", rest.map { it.label }, rest.fold(0.0) { sum, s -> sum + s.value })
 }

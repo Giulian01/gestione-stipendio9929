@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Stipendio</string>
-    <string name="tile_label">Quanto posso spendere</string>
+    <string name="complication_label">Quanto posso spendere</string>
+    <string name="tile_summary">Riepilogo</string>
+    <string name="tile_spending">Spese del mese</string>
+    <string name="tile_salary">Stipendio</string>
+    <string name="tile_curiosity">Curiosità del giorno</string>
 </resources>

@@ -4,15 +4,10 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import it.gestionestipendio.watch.core.DeviceCode
-import it.gestionestipendio.watch.core.FrequentExpense
 import it.gestionestipendio.watch.core.HttpFailure
 import it.gestionestipendio.watch.core.LoginRequired
-import it.gestionestipendio.watch.core.NewExpense
 import it.gestionestipendio.watch.core.PollResult
 import it.gestionestipendio.watch.core.Snapshot
-import it.gestionestipendio.watch.core.SpokenExpense
-import it.gestionestipendio.watch.core.normalizeTypo
-import it.gestionestipendio.watch.core.parseSpokenExpense
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -23,13 +18,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-data class Draft(
-    val descrizione: String = "",
-    val importo: Double? = null,
-    val tipologia: String = "ORDINARIA",
-    val catManuale: String? = null,
-)
 
 sealed interface Login {
     data object Idle : Login
@@ -46,7 +34,7 @@ data class UiState(
     val syncing: Boolean = false,
     val error: String? = null,
     val login: Login = Login.Idle,
-    val draft: Draft = Draft(),
+    val skipped: Int = 0,
     val today: LocalDate = LocalDate.now(),
 )
 
@@ -65,11 +53,12 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun reload() {
+        val today = LocalDate.now()
         val (snapshot, configured, loggedIn) = withContext(Dispatchers.IO) {
             Triple(repository.snapshot(), repository.client != null, repository.loggedIn)
         }
         mutable.update {
-            it.copy(ready = true, configured = configured, loggedIn = loggedIn, snapshot = snapshot, today = LocalDate.now())
+            it.copy(ready = true, configured = configured, loggedIn = loggedIn, snapshot = snapshot, today = today, skipped = SkippedCuriosities(getApplication()).on(today))
         }
     }
 
@@ -138,37 +127,11 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun failLogin(message: String) = mutable.update { it.copy(login = Login.Failed(message)) }
 
-    fun newDraft() = mutable.update { it.copy(draft = Draft()) }
-
-    fun useSpoken(text: String) {
-        val spoken: SpokenExpense = parseSpokenExpense(text)
-        mutable.update { it.copy(draft = Draft(spoken.descrizione, spoken.importo)) }
-    }
-
-    fun useFrequent(item: FrequentExpense) =
-        mutable.update { it.copy(draft = Draft(item.descrizione, item.importo, item.tipologia, item.catManuale)) }
-
-    fun setAmount(value: Double) = mutable.update { it.copy(draft = it.draft.copy(importo = value)) }
-
-    fun setDescription(text: String) = mutable.update {
-        val clean = normalizeTypo(text).replaceFirstChar { c -> c.uppercase() }
-        it.copy(draft = it.draft.copy(descrizione = clean))
-    }
-
-    fun setCategory(name: String?) = mutable.update { it.copy(draft = it.draft.copy(catManuale = name)) }
-
-    fun save() {
-        val draft = mutable.value.draft
-        val importo = draft.importo ?: return
-        // Svuotata subito: un doppio tocco non registra la spesa due volte
-        mutable.update { it.copy(draft = Draft()) }
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                repository.add(NewExpense(draft.descrizione, importo, draft.tipologia, draft.catManuale), LocalDate.now())
-            }
-            refreshSurfaces(getApplication())
-            SyncWorker.runSoon(getApplication())
-            reload()
-        }
+    fun anotherCuriosity() {
+        val today = mutable.value.today
+        val skipped = mutable.value.skipped + 1
+        SkippedCuriosities(getApplication()).set(today, skipped)
+        mutable.update { it.copy(skipped = skipped) }
+        refreshSurfaces(getApplication())
     }
 }

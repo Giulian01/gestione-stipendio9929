@@ -9,10 +9,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 
-/**
- * Letture dallo stato della PWA (src/types/finance.ts). Il JSON originale non viene mai ricostruito
- * da questi oggetti: i campi che l'orologio non conosce andrebbero persi.
- */
+/** Letture dallo stato della PWA (src/types/finance.ts). */
 data class Movement(
     val id: String,
     val data: String?,
@@ -62,10 +59,10 @@ data class ExpectedSalary(val data: String, val monthKey: String)
 
 data class FinanceState(
     val saldoIniziale: Double,
-    val mostraLiquiditaNetta: Boolean,
     val stipendioAtteso: ExpectedSalary?,
     val ripartenza: Restart?,
-    val categorie: List<String>,
+    /** Colore di ogni categoria, per nome. */
+    val colori: Map<String, String>,
     val rules: List<Rule>,
     val months: Map<String, Month>,
     val recurring: List<Recurring>,
@@ -98,7 +95,6 @@ fun parseState(json: JsonObject): FinanceState {
     val months = json.obj("months") ?: throw InvalidSyncFile()
     return FinanceState(
         saldoIniziale = settings.number("saldoInizialePrimoMese"),
-        mostraLiquiditaNetta = settings.flag("mostraLiquiditaNetta"),
         stipendioAtteso = settings.obj("stipendioAtteso")?.let {
             ExpectedSalary(it.text("data").orEmpty(), it.text("monthKey").orEmpty())
         },
@@ -113,7 +109,7 @@ fun parseState(json: JsonObject): FinanceState {
                 bustaInArrivo = r.text("bustaInArrivo"),
             )
         },
-        categorie = json.objects("categories").mapNotNull { it.text("nome") },
+        colori = json.objects("categories").associate { it.text("nome").orEmpty() to it.text("colore").orEmpty() },
         rules = json.objects("keywordRules").map { Rule(it.text("keyword").orEmpty(), it.text("categoria").orEmpty()) },
         months = months.keys.sorted().mapNotNull { key ->
             months.obj(key)?.let { m ->
