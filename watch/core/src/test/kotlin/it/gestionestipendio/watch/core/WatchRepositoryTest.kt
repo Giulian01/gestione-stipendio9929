@@ -9,7 +9,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -39,9 +38,6 @@ class WatchRepositoryTest {
         val body = requestBody.readBytes().decodeToString()
         requests += "$requestMethod ${requestURI.path} $body"
         val path = requestURI.path
-        if (path == "/device/code") {
-            return reply(200, """{"device_code":"dc","user_code":"ABCD-EFGH","verification_url":"https://www.google.com/device","expires_in":1800,"interval":5}""")
-        }
         if (path == "/token") return tokenReplies.removeFirst().let { reply(it.first, it.second) }
         if (requestHeaders.getFirst("Authorization") != "Bearer $validToken") return reply(401, "{}")
         when {
@@ -56,39 +52,36 @@ class WatchRepositoryTest {
     private val dir = Files.createTempDirectory("orologio").toFile()
     private var now = 1_922_000_000_000
     private fun repository() = WatchRepository(dir, GoogleAuth(url), DriveApi(url)) { now }
-    private fun granted(token: String = "t1") = 200 to """{"access_token":"$token","expires_in":3599,"refresh_token":"r"}"""
+    private fun granted(token: String = "t1") = 200 to """{"access_token":"$token","expires_in":3599}"""
 
     private fun connected(): WatchRepository = repository().apply {
-        client = OAuthClient("id", "se&gr=eto")
+        connect(OAuthClient("id", "se&gr=eto"), "1//r-_")
         tokenReplies += granted()
-        assertIs<PollResult.Granted>(pollLogin(startLogin()))
     }
 
     @Test
-    fun `collega l'account con il codice e resta collegato dopo un riavvio`() {
-        val repo = repository()
-        assertFailsWith<ClientRejected> { repo.startLogin() }
-        repo.client = OAuthClient("id", "se&gr=eto")
-        val code = repo.startLogin()
-        assertEquals("ABCD-EFGH", code.userCode)
-        tokenReplies += 428 to """{"error":"authorization_pending"}"""
-        tokenReplies += 403 to """{"error":"slow_down"}"""
-        tokenReplies += 403 to """{"error":"access_denied"}"""
+    fun `l'accesso arrivato dal computer resta dopo un riavvio`() {
+        assertFalse(repository().loggedIn)
+        assertFailsWith<LoginRequired> { repository().sync() }
+        connected()
+        val restarted = repository()
+        assertTrue(restarted.loggedIn)
+        restarted.sync()
+        assertTrue(requests.first { "/token" in it }.contains("client_secret=se%26gr%3Deto&refresh_token=1%2F%2Fr-_"))
+    }
+
+    @Test
+    fun `un client sbagliato si riconosce e l'accesso resta`() {
+        val repo = repository().apply { connect(OAuthClient("id", "x"), "r") }
         tokenReplies += 401 to """{"error":"invalid_client"}"""
-        assertEquals(PollResult.Pending, repo.pollLogin(code))
-        assertEquals(PollResult.SlowDown, repo.pollLogin(code))
-        assertEquals(PollResult.Denied, repo.pollLogin(code))
-        assertFailsWith<ClientRejected> { repo.pollLogin(code) }
-        assertFalse(repo.loggedIn)
-        tokenReplies += granted()
-        repo.pollLogin(code)
-        assertTrue(requests.last().contains("client_secret=se%26gr%3Deto"))
-        assertTrue(repository().loggedIn)
+        assertFailsWith<ClientRejected> { repo.sync() }
+        assertTrue(repo.loggedIn)
     }
 
     @Test
     fun `rinnova l'accesso da solo e lo richiede solo se Google lo ha revocato`() {
         val repo = connected()
+        repo.sync()
         validToken = "t2"
         tokenReplies += granted("t2")
         repo.sync()

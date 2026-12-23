@@ -20,8 +20,8 @@ android {
         applicationId = "it.gestionestipendio.watch"
         minSdk = 30
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = 4
+        versionName = "0.4"
         buildConfigField("String", "GOOGLE_AUTH_URL", "\"https://oauth2.googleapis.com\"")
         buildConfigField("String", "GOOGLE_API_URL", "\"https://www.googleapis.com\"")
     }
@@ -84,7 +84,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
     implementation("androidx.wear.compose:compose-material3:1.6.2")
     implementation("androidx.wear.compose:compose-foundation:1.6.2")
-    implementation("androidx.wear:wear-remote-interactions:1.1.0")
     implementation("androidx.work:work-runtime-ktx:2.10.5")
     implementation("androidx.concurrent:concurrent-futures:1.3.0")
     implementation("androidx.wear.tiles:tiles:1.6.2")

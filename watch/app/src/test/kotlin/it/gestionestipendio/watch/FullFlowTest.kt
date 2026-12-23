@@ -6,8 +6,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.wear.watchface.complications.data.ComplicationType
@@ -69,8 +67,7 @@ class FullFlowTest {
                 requests += "${request.method} $path"
                 return MockResponse().setBody(
                     when {
-                        path == "/device/code" -> """{"device_code":"d","user_code":"GQVQ-JKEC","verification_url":"https://www.google.com/device","expires_in":1800,"interval":5}"""
-                        path == "/token" -> """{"access_token":"t","expires_in":3599,"refresh_token":"r"}"""
+                        path == "/token" -> """{"access_token":"t","expires_in":3599}"""
                         path == "/drive/v3/files" -> """{"files":[{"id":"f"}]}"""
                         else -> file
                     },
@@ -92,13 +89,13 @@ class FullFlowTest {
         }
 
     @Test
-    fun `dal codice di Google alle cifre, senza scrivere su Drive`() {
+    fun `dal computer alle cifre, senza scrivere su Drive`() {
         val app = ApplicationProvider.getApplicationContext<TestApp>()
         val replies = mutableListOf<String?>()
         app.registerReceiver(ClientReceiver(), IntentFilter("configura"), Context.RECEIVER_NOT_EXPORTED)
         app.sendOrderedBroadcast(
             Intent("configura").setPackage(app.packageName)
-                .putExtra("id", "123.apps.googleusercontent.com").putExtra("secret", "segreto"),
+                .putExtra("id", "123.apps.googleusercontent.com").putExtra("secret", "segreto").putExtra("token", "1//r"),
             null,
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) { replies += resultData }
@@ -106,11 +103,8 @@ class FullFlowTest {
             null, 0, null, null,
         )
         ShadowLooper.idleMainLooper()
-        assertEquals(listOf("CONFIGURATO"), replies)
+        assertEquals(listOf("COLLEGATO"), replies)
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitFor("Collega")
-            rule.onNodeWithText("Collega").performClick()
-            waitFor("GQVQ-JKEC")
             waitFor(formatEuro(100.0))
             waitFor("al giorno fino al ${LocalDate.now().plusDays(10).format(DateTimeFormatter.ofPattern("d\u00a0MMMM", Locale.ITALIAN))}")
         }

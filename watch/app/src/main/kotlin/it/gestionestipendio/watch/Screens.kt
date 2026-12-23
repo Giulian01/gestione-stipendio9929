@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
-import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
@@ -112,7 +111,7 @@ private fun TransformingLazyColumnScope.note(text: String, color: Color? = null)
 }
 
 @Composable
-fun HomeScreen(state: UiState, onSync: () -> Unit, onLogin: () -> Unit, onAnother: () -> Unit) {
+fun HomeScreen(state: UiState, onSync: () -> Unit, onAnother: () -> Unit) {
     val summary = remember(state.snapshot, state.today, state.skipped) {
         state.snapshot?.let { Summary(it, state.today, state.skipped) }
     }
@@ -130,20 +129,14 @@ fun HomeScreen(state: UiState, onSync: () -> Unit, onLogin: () -> Unit, onAnothe
             else summaryItems(summary, onAnother)
             state.error?.let { note(it, error) }
             state.snapshot?.let { note("Aggiornato: ${formatSyncTime(it.syncedAtMillis, state.today)}") }
-            item {
+            if (!state.loggedIn) note("L'accesso a Google è scaduto. $HOW_TO_CONNECT", error)
+            else item {
                 FilledTonalButton(
-                    onClick = if (state.loggedIn) onSync else onLogin,
+                    onClick = onSync,
                     modifier = Modifier.fillMaxWidth(0.8f),
                     enabled = !state.syncing,
                 ) {
-                    Text(
-                        when {
-                            !state.loggedIn -> "Ricollega Google"
-                            state.syncing -> "Aggiorno…"
-                            else -> "Aggiorna"
-                        },
-                        Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                    )
+                    Text(if (state.syncing) "Aggiorno…" else "Aggiorna", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 }
             }
         }
@@ -259,40 +252,10 @@ private fun BigAmount(text: String, maxSize: Int = 30) = BasicText(
     autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = maxSize.sp),
 )
 
+private const val HOW_TO_CONNECT = "Dal computer avvia \"2-collega-google.bat\": l'accesso arriva da solo."
+
 @Composable
-fun LoginScreen(state: UiState, onStart: () -> Unit, onOpenPhone: (String) -> Unit) = ListScreen {
-    val login = state.login
-    when {
-        !state.configured -> {
-            item { ListHeader { Text("Manca un passo") } }
-            note("Dal computer avvia \"2-collega-google.bat\", poi riapri l'app.")
-        }
-        login is Login.Waiting -> {
-            note("Sul telefono apri")
-            item { Text(login.code.verificationUrl.removePrefix("https://").removePrefix("www."), style = MaterialTheme.typography.titleMedium) }
-            note("e scrivi il codice")
-            item {
-                Text(
-                    login.code.userCode,
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                )
-            }
-            item {
-                FilledTonalButton(onClick = { onOpenPhone(login.code.verificationUrl) }, Modifier.fillMaxWidth()) {
-                    Text("Apri sul telefono")
-                }
-            }
-        }
-        else -> {
-            item { ListHeader { Text("Collega Google") } }
-            note(if (login is Login.Failed) login.message else "Serve per leggere i dati dell'app dal tuo Drive.")
-            item {
-                Button(onClick = onStart, Modifier.fillMaxWidth(), enabled = login != Login.Starting) {
-                    Text(if (login is Login.Failed) "Riprova" else "Collega")
-                }
-            }
-        }
-    }
+fun ConnectScreen() = ListScreen {
+    item { ListHeader { Text("Collega Google") } }
+    note(HOW_TO_CONNECT)
 }

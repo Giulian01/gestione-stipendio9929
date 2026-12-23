@@ -100,15 +100,18 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     }
 }
 
+/** Riceve dal computer l'accesso a Google: vedi installazione/collega-google.ps1. */
 class ClientReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra("id")?.trim().orEmpty()
         val secret = intent.getStringExtra("secret")?.trim().orEmpty()
-        if (!id.endsWith(".apps.googleusercontent.com") || secret.isEmpty()) {
+        val token = intent.getStringExtra("token")?.trim().orEmpty()
+        if (!id.endsWith(".apps.googleusercontent.com") || secret.isEmpty() || token.isEmpty()) {
             setResult(1, "DATI NON VALIDI", null)
             return
         }
-        context.repository.client = OAuthClient(id, secret)
-        setResult(0, "CONFIGURATO", null)
+        context.repository.connect(OAuthClient(id, secret), token)
+        SyncWorker.runSoon(context)
+        setResult(0, "COLLEGATO", null)
     }
 }
