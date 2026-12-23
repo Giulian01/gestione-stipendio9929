@@ -3,6 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/sfondo_giallo"
+    android:clipToPadding="false"
     android:orientation="horizontal"
     android:padding="16dp">
 
@@ -61,12 +62,29 @@
             android:textSize="14sp" />
     </LinearLayout>
 
-    <ImageView
-        android:id="@+id/icona"
-        android:layout_width="60dp"
-        android:layout_height="60dp"
-        android:layout_gravity="bottom"
-        android:layout_marginStart="12dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/ic_gallina" />
+    <FrameLayout
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:layout_marginStart="12dp">
+
+        <ImageView
+            android:id="@+id/icona"
+            android:layout_width="60dp"
+            android:layout_height="60dp"
+            android:layout_gravity="bottom|end"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_gallina" />
+
+        <ImageView
+            android:id="@+id/altra"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="-8dp"
+            android:layout_marginEnd="-8dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/altra"
+            android:padding="12dp"
+            android:src="@drawable/ic_altra" />
+    </FrameLayout>
 </LinearLayout>

@@ -15,6 +15,7 @@ import android.widget.RemoteViews
 import it.gestionestipendio.watch.core.Curiosita
 import it.gestionestipendio.watch.core.curiositaDelGiorno
 import it.gestionestipendio.watch.core.formatEuro
+import it.gestionestipendio.watch.core.tutteLeCuriosita
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -25,7 +26,7 @@ import java.util.Locale
 /** Cosa mostra il widget in un certo momento. */
 sealed interface Contenuto {
     /** [avviso] sostituisce la battuta quando i dati potrebbero non essere aggiornati. */
-    data class DelGiorno(val curiosita: Curiosita, val avviso: String?) : Contenuto
+    data class DelGiorno(val curiosita: Curiosita, val avviso: String?, val altre: Boolean = true) : Contenuto
     data class Messaggio(val titolo: Int, val testo: Int, val apriPwa: Boolean = false) : Contenuto
 }
 
@@ -50,9 +51,10 @@ fun contenuto(context: Context, dati: Dati, today: LocalDate): Contenuto {
             context.getString(R.string.avviso_vecchi, GIORNO.format(giorno))
         else -> null
     }
-    val curiosita = dati.leggi()?.let { curiositaDelGiorno(it, today) }
+    val pool = dati.leggi()?.let { tutteLeCuriosita(it, today) }.orEmpty()
+    val curiosita = curiositaDelGiorno(pool, today, dati.saltate(today))
     return when {
-        curiosita != null -> Contenuto.DelGiorno(curiosita, avviso)
+        curiosita != null -> Contenuto.DelGiorno(curiosita, avviso, altre = pool.size > 1)
         avviso != null -> Contenuto.Messaggio(R.string.dati_vecchi_titolo, R.string.tocca_per_risolvere)
         else -> Contenuto.Messaggio(R.string.nessuna_titolo, R.string.nessuna_testo, apriPwa = true)
     }
@@ -94,6 +96,8 @@ fun disegna(context: Context, contenuto: Contenuto, forma: Forma): RemoteViews {
             setViewVisibility(R.id.avviso, if (contenuto.avviso == null) View.GONE else View.VISIBLE)
             setOnClickPendingIntent(android.R.id.background, apri(OpenPwaActivity::class.java))
             setOnClickPendingIntent(R.id.avviso, apri(MainActivity::class.java))
+            setViewVisibility(R.id.altra, if (contenuto.altre) View.VISIBLE else View.GONE)
+            setOnClickPendingIntent(R.id.altra, CuriositaWidget.comando(context, CuriositaWidget.ALTRA))
         }
         is Contenuto.Messaggio -> RemoteViews(context.packageName, R.layout.widget_messaggio).apply {
             setTextViewText(R.id.titolo, context.getString(contenuto.titolo))
@@ -111,6 +115,10 @@ class CuriositaWidget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
+            ALTRA -> {
+                context.app.dati.salta(LocalDate.now())
+                ridisegna(context)
+            }
             MEZZANOTTE, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED -> ridisegna(context)
         }
     }
@@ -119,7 +127,7 @@ class CuriositaWidget : AppWidgetProvider() {
 
     override fun onDisabled(context: Context) {
         AggiornaWorker.ferma(context)
-        context.getSystemService(AlarmManager::class.java).cancel(mezzanotte(context))
+        context.getSystemService(AlarmManager::class.java).cancel(comando(context, MEZZANOTTE))
     }
 
     // Chiamato anche al riavvio del telefono e dopo un aggiornamento dell'app
@@ -134,8 +142,10 @@ class CuriositaWidget : AppWidgetProvider() {
     companion object {
         const val MEZZANOTTE = "it.gestionestipendio.telefono.MEZZANOTTE"
 
-        private fun mezzanotte(context: Context) = PendingIntent.getBroadcast(
-            context, 0, Intent(context, CuriositaWidget::class.java).setAction(MEZZANOTTE), PendingIntent.FLAG_IMMUTABLE,
+        const val ALTRA = "it.gestionestipendio.telefono.ALTRA"
+
+        fun comando(context: Context, action: String): PendingIntent = PendingIntent.getBroadcast(
+            context, 0, Intent(context, CuriositaWidget::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE,
         )
 
         fun ridisegna(context: Context) {
@@ -148,7 +158,7 @@ class CuriositaWidget : AppWidgetProvider() {
 
             // Non sveglia il telefono: scatta alla prima accensione dello schermo dopo mezzanotte
             val domani = today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            context.getSystemService(AlarmManager::class.java).set(AlarmManager.RTC, domani, mezzanotte(context))
+            context.getSystemService(AlarmManager::class.java).set(AlarmManager.RTC, domani, comando(context, MEZZANOTTE))
         }
 
         private fun vista(context: Context, contenuto: Contenuto, options: Bundle): RemoteViews {

@@ -11,7 +11,7 @@
     <string name="collega">Collega Google Drive</string>
     <string name="ricollega">Rinnova l\'accesso a Google</string>
     <string name="pronto_titolo">La curiosità di oggi</string>
-    <string name="pronto_testo">È la stessa che trovi nell\'app. Domani cambia da sola.</string>
+    <string name="pronto_testo">È la stessa che trovi nell\'app. Domani cambia da sola, oppure tocca le frecce sul widget.</string>
     <string name="aggiungi">Metti il widget nella Home</string>
     <string name="aggiorna">Aggiorna adesso</string>
     <string name="scollega">Scollega questo telefono</string>
@@ -38,4 +38,5 @@
     <string name="nessuna_titolo">Nessuna spesa da raccontare</string>
     <string name="nessuna_testo">Segnane una nell\'app e qui arriva la curiosità.</string>
     <string name="nessun_browser">Non trovo un\'app per aprire Gestione Stipendio.</string>
+    <string name="altra">Un\'altra curiosità</string>
 </resources>
