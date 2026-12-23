@@ -1,16 +1,19 @@
-import React from 'react';
+import React, { useState } from 'react';
+import type { RecurringItem } from '../types/finance';
 import { useFinance } from '../context/FinanceContext';
 import { toLocalIsoDate } from '../utils/financeEngine';
 import { formatCurrency, formatDateFull, formatMonthLabel } from '../utils/formatters';
-import { CategoryIcon } from './ui/CategoryIcon';
+import { BrandIcon } from './ui/BrandIcon';
+import { RecurringModal } from './RecurringModal';
 import { currentReminders, daysBetween } from '../utils/reminders';
 
 /** Avvisi di oggi in cima alla Home; non occupa spazio quando non c'è niente da ricordare. */
 export const RemindersCard: React.FC = () => {
   const { state } = useFinance();
+  const [editing, setEditing] = useState<RecurringItem | null>(null);
   const today = toLocalIsoDate(new Date());
   const { scadenze, stipendio } = currentReminders(state, today);
-  if (scadenze.length === 0 && !stipendio) return null;
+  if (scadenze.length === 0 && !stipendio && !editing) return null;
 
   return (
     <section
@@ -36,8 +39,9 @@ export const RemindersCard: React.FC = () => {
         {scadenze.map(({ rec, date }) => {
           const days = daysBetween(today, date);
           return (
-            <li key={`${rec.id}-${date}`} className="flex items-center gap-3 py-2.5">
-              <CategoryIcon name={rec.categoria} />
+            <li key={`${rec.id}-${date}`}>
+              <button type="button" onClick={() => setEditing(rec)} className="flex w-full items-center gap-3 py-2.5 text-left">
+              <BrandIcon name={rec.descrizione} logo={rec.logo} category={rec.categoria} />
               <span className="min-w-0 flex-1">
                 <strong className="block truncate text-[1.0625rem] font-medium">{rec.descrizione}</strong>
                 <span className="hint">
@@ -45,10 +49,12 @@ export const RemindersCard: React.FC = () => {
                 </span>
               </span>
               <span className="shrink-0 text-[1.0625rem] font-semibold tabular-nums">{formatCurrency(rec.importo)}</span>
+              </button>
             </li>
           );
         })}
       </ul>
+      <RecurringModal target={editing} onClose={() => setEditing(null)} />
     </section>
   );
 };

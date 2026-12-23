@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useFinance } from '../../context/FinanceContext';
-import type { DebtItem, FrequenzaRicorrente, RecurringItem, StatoDebito } from '../../types/finance';
+import type { DebtItem, RecurringItem, StatoDebito } from '../../types/finance';
 import {
   createEmptyMonth,
   getCurrentMonthKey,
@@ -10,33 +10,24 @@ import {
 } from '../../utils/financeEngine';
 import { formatAmountInput, parseAmount } from '../../utils/amount';
 import { formatCurrency, formatDateFull, formatMonthLabel, MONTH_NAMES_IT } from '../../utils/formatters';
-import { addMonths, FREQUENZE, monthlyEquivalent } from '../../utils/recurrence';
+import { FREQUENZE, monthlyEquivalent } from '../../utils/recurrence';
 import { residualDebt } from '../../utils/debts';
-import { isSubscription, subscriptionChoice } from '../../utils/subscriptions';
 import { GoalsSection } from '../GoalsSection';
 import { DeadlinesPanel } from '../DeadlinesPanel';
 import { DebtProgress } from '../DebtProgress';
 import { PayDebtModal } from '../PayDebtModal';
+import { RecurringModal } from '../RecurringModal';
 import { SubscriptionsSection } from '../SubscriptionsSection';
-import { CategoryIcon } from '../ui/CategoryIcon';
+import { BrandIcon } from '../ui/BrandIcon';
 import { Hint } from '../ui/Hint';
 import { RollingAmount } from '../ui/RollingAmount';
 import { ModalDialog } from '../ui/ModalDialog';
 import { SwipeRow } from '../ui/SwipeRow';
 
-/** Mesi da `from` a `to` rispetto a quello corrente, più quello già scelto. */
-function monthChoices(from: number, to: number, selected: string): string[] {
-  const keys = new Set(selected ? [selected] : []);
-  for (let i = from; i <= to; i++) keys.add(addMonths(getCurrentMonthKey(), i));
-  return [...keys].sort();
-}
-
 export const RecurringDebtsView: React.FC = () => {
   const {
     state,
     timeline,
-    addRecurring,
-    updateRecurring,
     deleteRecurring,
     generateRecurringInMonth,
     addDebt,
@@ -48,19 +39,7 @@ export const RecurringDebtsView: React.FC = () => {
   const [genMonthKey, setGenMonthKey] = useState(getCurrentMonthKey);
   const [genFeedback, setGenFeedback] = useState<string | null>(null);
 
-  // Recurring Modal
-  const [recModalOpen, setRecModalOpen] = useState(false);
-  const [editingRec, setEditingRec] = useState<RecurringItem | null>(null);
-  const [recDesc, setRecDesc] = useState('');
-  const [recImporto, setRecImporto] = useState('');
-  const [recDay, setRecDay] = useState('1');
-  const [recCat, setRecCat] = useState('Abbonamenti & Utenze');
-  const [recActive, setRecActive] = useState(true);
-  const [recFreq, setRecFreq] = useState<FrequenzaRicorrente>('mensile');
-  const [recStart, setRecStart] = useState('');
-  const [recEnd, setRecEnd] = useState('');
-  /** Assente finché non si tocca la casella: intanto decide la categoria. */
-  const [recSub, setRecSub] = useState<boolean | undefined>();
+  const [recTarget, setRecTarget] = useState<RecurringItem | 'new' | null>(null);
 
   // Debt Filter & Modal
   const [debtFilter, setDebtFilter] = useState<'ALL' | StatoDebito>('ALL');
@@ -97,56 +76,6 @@ export const RecurringDebtsView: React.FC = () => {
         : `Nessuna voce mancante: ${label} ha già tutte le ricorrenti attive.`
     );
     setTimeout(() => setGenFeedback(null), 4000);
-  };
-
-  const openRecModal = (item?: RecurringItem) => {
-    if (item) {
-      setEditingRec(item);
-      setRecDesc(item.descrizione);
-      setRecImporto(formatAmountInput(item.importo));
-      setRecDay(item.giornoTipico.toString());
-      setRecCat(item.categoria);
-      setRecActive(item.attiva);
-      setRecFreq(item.frequenza ?? 'mensile');
-      setRecStart(item.meseInizio ?? '');
-      setRecEnd(item.meseFine ?? '');
-      setRecSub(item.abbonamento);
-    } else {
-      setEditingRec(null);
-      setRecDesc('');
-      setRecImporto('');
-      setRecDay('1');
-      setRecCat('Abbonamenti & Utenze');
-      setRecActive(true);
-      setRecFreq('mensile');
-      setRecStart('');
-      setRecEnd('');
-      setRecSub(undefined);
-    }
-    setRecModalOpen(true);
-  };
-
-  const submitRec = (e: React.FormEvent) => {
-    e.preventDefault();
-    const num = parseAmount(recImporto);
-    if (!recDesc.trim() || !Number.isFinite(num)) return;
-    const payload = {
-      descrizione: recDesc.trim(),
-      importo: num,
-      giornoTipico: Math.max(1, Math.min(31, Number(recDay) || 1)),
-      categoria: recCat,
-      attiva: recActive,
-      frequenza: recFreq,
-      meseInizio: recStart || undefined,
-      meseFine: recEnd || undefined,
-      abbonamento: recSub === undefined ? undefined : subscriptionChoice(recSub, recCat),
-    };
-    if (editingRec) {
-      updateRecurring(editingRec.id, payload);
-    } else {
-      addRecurring(payload);
-    }
-    setRecModalOpen(false);
   };
 
   const openDebtModal = (item?: DebtItem) => {
@@ -237,7 +166,7 @@ export const RecurringDebtsView: React.FC = () => {
       <section className="sec">
         <div className="flex items-baseline justify-between gap-3">
           <h1 className="ttl">Spese fisse</h1>
-          <button type="button" onClick={() => openRecModal()} className="link min-h-11">
+          <button type="button" onClick={() => setRecTarget('new')} className="link min-h-11">
             Aggiungi
           </button>
         </div>
@@ -271,21 +200,21 @@ export const RecurringDebtsView: React.FC = () => {
           </p>
         )}
 
-        <DeadlinesPanel />
+        <DeadlinesPanel onOpen={setRecTarget} />
 
         <h2 className="mt-8 text-lg font-medium">Tutte</h2>
         <div className="mt-1 grid gap-x-16 lg:grid-cols-2">
           {state.recurring.map((rec) => (
             <div key={rec.id} className="min-w-0 border-t border-[var(--line)]">
-              <SwipeRow onEdit={() => openRecModal(rec)} onDelete={() => deleteRecurring(rec.id)}>
+              <SwipeRow onEdit={() => setRecTarget(rec)} onDelete={() => deleteRecurring(rec.id)}>
                 <button
                   type="button"
-                  onClick={() => openRecModal(rec)}
+                  onClick={() => setRecTarget(rec)}
                   className={`flex w-full items-center gap-3 py-2.5 text-left ${
                     rec.attiva ? '' : 'opacity-60'
                   }`}
                 >
-                  <CategoryIcon name={rec.categoria} />
+                  <BrandIcon name={rec.descrizione} logo={rec.logo} category={rec.categoria} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[1.0625rem] font-medium">{rec.descrizione}</span>
                     <span className="hint block">
@@ -305,7 +234,7 @@ export const RecurringDebtsView: React.FC = () => {
         </div>
       </section>
 
-      <SubscriptionsSection />
+      <SubscriptionsSection onOpen={setRecTarget} />
 
       <section className="sec">
         <div className="flex items-baseline justify-between gap-3">
@@ -389,173 +318,7 @@ export const RecurringDebtsView: React.FC = () => {
 
       <GoalsSection />
 
-      {/* Recurring Modal */}
-      <ModalDialog
-        open={recModalOpen}
-        onClose={() => setRecModalOpen(false)}
-        title={editingRec ? 'Modifica spesa fissa' : 'Nuova spesa fissa'}
-      >
-        <form onSubmit={submitRec} className="space-y-3">
-          <div>
-            <label htmlFor="rec-desc" className="hint block">
-              Descrizione
-            </label>
-            <input
-              id="rec-desc"
-              type="text"
-              autoFocus
-              required
-              value={recDesc}
-              onChange={(e) => setRecDesc(e.target.value)}
-              placeholder="es. Spotify, Affitto..."
-              className="field w-full"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="rec-amt" className="hint block">
-                Importo (€)
-              </label>
-              <input
-                id="rec-amt"
-                type="text"
-                inputMode="decimal"
-                required
-                value={recImporto}
-                onChange={(e) => setRecImporto(e.target.value)}
-                className="field w-full tabular-nums"
-              />
-            </div>
-            <div>
-              <label htmlFor="rec-day" className="hint block">
-                Giorno tipico (1-31)
-              </label>
-              <input
-                id="rec-day"
-                type="number"
-                min={1}
-                max={31}
-                value={recDay}
-                onChange={(e) => setRecDay(e.target.value)}
-                className="field w-full"
-              />
-            </div>
-          </div>
-          <div>
-            <label htmlFor="rec-cat" className="hint block">
-              Categoria
-            </label>
-            <select
-              id="rec-cat"
-              value={recCat}
-              onChange={(e) => setRecCat(e.target.value)}
-              className="field w-full"
-            >
-              {state.categories.map((c) => (
-                <option key={c.id} value={c.nome}>
-                  {c.nome}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="hint block">
-              Si ripete
-              <select
-                value={recFreq}
-                onChange={(e) => {
-                  const freq = e.target.value as FrequenzaRicorrente;
-                  setRecFreq(freq);
-                  if (freq !== 'mensile' && !recStart) setRecStart(getCurrentMonthKey());
-                }}
-                className="field mt-1 block w-full"
-              >
-                {Object.entries(FREQUENZE).map(([value, { label }]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="hint block">
-              {recFreq === 'mensile' ? 'Dal mese' : 'Un mese in cui si paga'}
-              <select
-                value={recStart}
-                onChange={(e) => setRecStart(e.target.value)}
-                className="field mt-1 block w-full"
-              >
-                {recFreq === 'mensile' && <option value="">Sempre</option>}
-                {monthChoices(-12, 12, recStart).map((key) => (
-                  <option key={key} value={key}>
-                    {formatMonthLabel(key)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="hint block">
-              Fino a
-              <select
-                value={recEnd}
-                onChange={(e) => setRecEnd(e.target.value)}
-                className="field mt-1 block w-full"
-              >
-                <option value="">Senza fine</option>
-                {monthChoices(0, 60, recEnd).map((key) => (
-                  <option key={key} value={key}>
-                    {formatMonthLabel(key)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium">
-            <input
-              type="checkbox"
-              checked={recActive}
-              onChange={(e) => setRecActive(e.target.checked)}
-              className="rounded"
-            />
-            Attiva: aggiungila da sola ogni volta
-          </label>
-          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
-            <input
-              type="checkbox"
-              checked={isSubscription({ abbonamento: recSub, categoria: recCat })}
-              onChange={(e) => setRecSub(e.target.checked)}
-              className="rounded"
-            />
-            È un abbonamento
-          </label>
-          <div className="flex items-center justify-between gap-2 pt-2">
-            {editingRec ? (
-              <button
-                type="button"
-                onClick={() => {
-                  deleteRecurring(editingRec.id);
-                  setRecModalOpen(false);
-                }}
-                className="btn-2 text-rose-600 dark:text-rose-400"
-              >
-                Elimina
-              </button>
-            ) : (
-            <button
-              type="button"
-              onClick={() => setRecModalOpen(false)}
-              className="btn-2"
-            >
-              Annulla
-            </button>
-            )}
-            <button
-              type="submit"
-              className="btn"
-            >
-              Salva
-            </button>
-          </div>
-        </form>
-      </ModalDialog>
+      <RecurringModal target={recTarget} onClose={() => setRecTarget(null)} />
 
       {/* Debt Add/Edit Modal */}
       <ModalDialog

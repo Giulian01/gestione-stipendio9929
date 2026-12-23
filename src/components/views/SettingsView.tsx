@@ -15,6 +15,7 @@ import { ReminderSettings } from '../ReminderSettings';
 import { ReportPanel } from '../ReportPanel';
 import { AccentPicker } from '../ui/AccentPicker';
 import { AmountInput } from '../ui/AmountInput';
+import { isFixedCategory } from '../../utils/renaming';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { Hint } from '../ui/Hint';
 import { ModalDialog } from '../ui/ModalDialog';
@@ -74,7 +75,9 @@ export const SettingsView: React.FC = () => {
 
   // Keyword rule form & live tester
   const [newKw, setNewKw] = useState('');
-  const [newKwCat, setNewKwCat] = useState(state.categories[0]?.nome ?? 'Altro');
+  const [kwCatChoice, setNewKwCat] = useState('');
+  // La categoria scelta può essere stata rinominata o eliminata nel frattempo
+  const newKwCat = (state.categories.find((c) => c.nome === kwCatChoice) ?? state.categories[0])?.nome ?? 'Altro';
   const [kwFilter, setKwFilter] = useState('');
   const [testDesc, setTestDesc] = useState('');
 
@@ -459,14 +462,14 @@ export const SettingsView: React.FC = () => {
               </button>
             </form>
 
-            <Hint id="aspetto-categorie">Tocca una categoria per cambiarle colore e icona.</Hint>
+            <Hint id="aspetto-categorie">Tocca una categoria per cambiarle nome, colore e icona.</Hint>
             <div className="rows">
               {state.categories.map((cat) => (
                 <div key={cat.id} className="flex items-center gap-3 py-2">
                   <button
                     type="button"
                     onClick={() => setLookId(cat.id)}
-                    aria-label={`Cambia colore e icona di ${cat.nome}`}
+                    aria-label={`Cambia nome, colore e icona di ${cat.nome}`}
                     className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
                   >
                     <CategoryIcon name={cat.nome} />
@@ -479,7 +482,7 @@ export const SettingsView: React.FC = () => {
                       )}
                     </span>
                   </button>
-                  {cat.nome !== 'Altro' && cat.nome !== 'Investimenti' && (
+                  {!isFixedCategory(cat.nome) && (
                     <button
                       type="button"
                       onClick={() => deleteCategory(cat.id)}
@@ -809,6 +812,7 @@ export const SettingsView: React.FC = () => {
 
       <CategoryLookDialog
         category={state.categories.find((c) => c.id === lookId) ?? null}
+        categories={state.categories}
         onChange={(patch) => lookId && updateCategory(lookId, patch)}
         onClose={() => setLookId(null)}
       />

@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Edit2, Trash2 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
-import type { Expense, TipologiaSpesa } from '../../types/finance';
+import type { Expense, ExtraIncome, TipologiaSpesa } from '../../types/finance';
 import {
   createEmptyMonth,
   getCurrentMonthKey,
@@ -25,7 +25,7 @@ import {
   MONTH_SHORT_IT,
 } from '../../utils/formatters';
 import { categoryLook } from '../../utils/categoryStyle';
-import { parseAmount } from '../../utils/amount';
+import { formatAmountInput, parseAmount } from '../../utils/amount';
 import { AmountInput } from '../ui/AmountInput';
 import { TipologiaLabel } from '../ui/TipologiaLabel';
 import { ExpenseRow } from '../ui/ExpenseRow';
@@ -60,6 +60,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
     ensureMonthOpen,
     updateMonthIncome,
     addExtraIncome,
+    updateExtraIncome,
     deleteExtraIncome,
     updateExpense,
     deleteExpense,
@@ -78,6 +79,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   const [day, setDay] = useState<number | null>(null);
 
   const [extraModalOpen, setExtraModalOpen] = useState(false);
+  const [editingExtra, setEditingExtra] = useState<ExtraIncome | null>(null);
   const [extraDesc, setExtraDesc] = useState('');
   const [extraAmount, setExtraAmount] = useState('');
   const [extraDate, setExtraDate] = useState('');
@@ -194,18 +196,25 @@ export const MonthView: React.FC<MonthViewProps> = ({
   }, [filteredRows]);
   const today = toLocalIsoDate(new Date());
 
-  const handleAddExtra = (e: React.FormEvent) => {
+  const openExtra = (income: ExtraIncome | null) => {
+    setEditingExtra(income);
+    setExtraDesc(income?.descrizione ?? '');
+    setExtraAmount(income ? formatAmountInput(income.importo) : '');
+    setExtraDate(income?.data ?? '');
+    setExtraModalOpen(true);
+  };
+
+  const handleSaveExtra = (e: React.FormEvent) => {
     e.preventDefault();
     const num = parseAmount(extraAmount);
     if (!Number.isFinite(num) || num === 0) return;
-    addExtraIncome(selectedMonthKey, {
+    const income = {
       descrizione: extraDesc.trim() || 'Altra entrata / rimborso',
       importo: num,
       data: extraDate || null,
-    });
-    setExtraDesc('');
-    setExtraAmount('');
-    setExtraDate('');
+    };
+    if (editingExtra) updateExtraIncome(selectedMonthKey, editingExtra.id, income);
+    else addExtraIncome(selectedMonthKey, income);
     setExtraModalOpen(false);
   };
 
@@ -405,13 +414,19 @@ export const MonthView: React.FC<MonthViewProps> = ({
                   <ul className="mt-3 tabular-nums">
                     {monthData.altreEntrate.map((inc) => (
                       <li key={inc.id} className="flex items-center justify-between gap-3">
-                        <span className="min-w-0 truncate">
-                          {inc.descrizione}
-                          {inc.data && <span className="hint"> {formatDateShort(inc.data)}</span>}
-                        </span>
-                        <span className="ml-auto shrink-0 text-emerald-700 dark:text-emerald-400">
-                          +{formatCurrency(inc.importo)}
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => openExtra(inc)}
+                          className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
+                        >
+                          <span className="min-w-0 truncate">
+                            {inc.descrizione}
+                            {inc.data && <span className="hint"> {formatDateShort(inc.data)}</span>}
+                          </span>
+                          <span className="ml-auto shrink-0 text-emerald-700 dark:text-emerald-400">
+                            +{formatCurrency(inc.importo)}
+                          </span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => deleteExtraIncome(selectedMonthKey, inc.id)}
@@ -426,7 +441,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                 )}
                 <button
                   type="button"
-                  onClick={() => setExtraModalOpen(true)}
+                  onClick={() => openExtra(null)}
                   className="btn-2 mt-2"
                 >
                   Altra entrata
@@ -734,11 +749,11 @@ export const MonthView: React.FC<MonthViewProps> = ({
       <ModalDialog
         open={extraModalOpen}
         onClose={() => setExtraModalOpen(false)}
-        title="Altra entrata"
+        title={editingExtra ? 'Modifica entrata' : 'Altra entrata'}
         subtitle={`Mese di ${MONTH_NAMES_IT[selMonth - 1]} ${selYear}`}
         maxWidthClass="max-w-md"
       >
-        <form onSubmit={handleAddExtra} className="space-y-3">
+        <form onSubmit={handleSaveExtra} className="space-y-3">
           <div>
             <label htmlFor="ex-desc" className="hint block">
               Descrizione
@@ -788,7 +803,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
               Annulla
             </button>
             <button type="submit" className="btn">
-              Aggiungi entrata
+              {editingExtra ? 'Salva' : 'Aggiungi entrata'}
             </button>
           </div>
         </form>
