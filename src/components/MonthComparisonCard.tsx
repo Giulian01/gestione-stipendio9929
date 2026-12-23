@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { getCurrentMonthKey, getEffectiveCategory } from '../utils/financeEngine';
+import type { ExpenseFilter } from '../utils/expenseFilter';
 import {
   formatCurrency,
   formatDateShort,
@@ -34,7 +35,9 @@ const METRICS: { id: MonthMetric; label: string; upIsGood: boolean }[] = [
 
 const TOP_EXPENSES = 5;
 
-export const MonthComparisonCard: React.FC = () => {
+export const MonthComparisonCard: React.FC<{
+  onShowExpenses: (filter: ExpenseFilter) => void;
+}> = ({ onShowExpenses }) => {
   const { state, timeline } = useFinance();
   const currentMonthKey = getCurrentMonthKey();
   const [chosenMonth, setChosenMonth] = useState<string | null>(null);
@@ -278,45 +281,62 @@ export const MonthComparisonCard: React.FC = () => {
       <div className="mt-8 grid grid-cols-1 gap-x-16 gap-y-8 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <h3 className="text-lg font-medium">Categorie</h3>
+          <p className="hint">Tocca una categoria per vedere le sue spese.</p>
           <ul className="mt-3 space-y-5">
             {categories.map((c) => (
-              <li key={c.categoria} className="flex items-center gap-3">
-                <CategoryIcon name={c.categoria} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline justify-between gap-4">
-                    <span className="min-w-0 truncate font-semibold">{c.categoria}</span>
-                    <span className="shrink-0 font-semibold tabular-nums">
-                      {formatCurrency(c.importo)}
+              <li key={c.categoria}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onShowExpenses({
+                      title: c.categoria,
+                      monthKeys: [monthKey],
+                      categoria: c.categoria,
+                    })
+                  }
+                  className="flex w-full items-center gap-3 text-left"
+                >
+                  <CategoryIcon name={c.categoria} />
+                  <span className="block min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-4">
+                      <span className="min-w-0 truncate font-semibold">{c.categoria}</span>
+                      <span className="shrink-0 font-semibold tabular-nums">
+                        {formatCurrency(c.importo)}
+                      </span>
                     </span>
-                  </div>
-                  <div className="relative mt-1 h-4" aria-hidden="true">
-                    <div className="absolute inset-x-0 top-[3px] h-2.5 rounded-full bg-[var(--track)]" />
-                    <div
-                      className="absolute top-[3px] h-2.5 rounded-full transition-[width] duration-500"
-                      style={{
-                        width: `${(Math.max(0, c.importo) / categoryScale) * 100}%`,
-                        backgroundColor: categoryLook(state.categories, c.categoria).colore,
-                      }}
-                    />
-                    {reference && (
-                      <div
-                        className="absolute top-0 h-4 w-1 rounded-full bg-[var(--ink)] ring-2 ring-[var(--card)]"
+                    <span className="relative mt-1 block h-4" aria-hidden="true">
+                      <span className="absolute inset-x-0 top-[3px] h-2.5 rounded-full bg-[var(--track)]" />
+                      <span
+                        className="absolute top-[3px] left-0 h-2.5 rounded-full transition-[width] duration-500"
                         style={{
-                          left: `min(${(Math.max(0, c.riferimento) / categoryScale) * 100}%, 100% - 4px)`,
+                          width: `${(Math.max(0, c.importo) / categoryScale) * 100}%`,
+                          backgroundColor: categoryLook(state.categories, c.categoria).colore,
                         }}
                       />
+                      {reference && (
+                        <span
+                          className="absolute top-0 h-4 w-1 rounded-full bg-[var(--ink)] ring-2 ring-[var(--card)]"
+                          style={{
+                            left: `min(${(Math.max(0, c.riferimento) / categoryScale) * 100}%, 100% - 4px)`,
+                          }}
+                        />
+                      )}
+                    </span>
+                    {reference && (
+                      <span className="mt-0.5 block text-sm">
+                        <Delta
+                          value={c.importo}
+                          reference={c.riferimento}
+                          upIsGood={c.categoria === 'Investimenti'}
+                        />
+                      </span>
                     )}
-                  </div>
-                  {reference && (
-                    <div className="mt-0.5 text-sm">
-                      <Delta
-                        value={c.importo}
-                        reference={c.riferimento}
-                        upIsGood={c.categoria === 'Investimenti'}
-                      />
-                    </div>
-                  )}
-                </div>
+                  </span>
+                  <ChevronRight
+                    className="h-5 w-5 shrink-0 text-[var(--dim)]"
+                    aria-hidden="true"
+                  />
+                </button>
               </li>
             ))}
           </ul>

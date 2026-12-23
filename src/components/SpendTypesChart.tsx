@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { useWidth } from '../hooks/useWidth';
-import type { ComputedMonth } from '../types/finance';
+import type { ComputedMonth, TipologiaSpesa } from '../types/finance';
+import type { ExpenseFilter } from '../utils/expenseFilter';
 import { getCurrentMonthKey } from '../utils/financeEngine';
 import {
   formatCurrency,
@@ -17,17 +19,23 @@ import { Scrub } from './ui/Scrub';
 const HEIGHT = 220;
 const LABELS = 28;
 
-const TYPES = [
-  { label: 'Fisse', color: '#3b82f6', of: (m: ComputedMonth) => m.usciteRicorrenti },
-  { label: 'Ordinarie', color: '#d97706', of: (m: ComputedMonth) => m.usciteOrdinarie },
-  { label: 'Imprevisti', color: '#ec4899', of: (m: ComputedMonth) => m.usciteImprevisti },
+const TYPES: {
+  id: TipologiaSpesa;
+  label: string;
+  color: string;
+  of: (m: ComputedMonth) => number;
+}[] = [
+  { id: 'SI', label: 'Fisse', color: '#3b82f6', of: (m) => m.usciteRicorrenti },
+  { id: 'ORDINARIA', label: 'Ordinarie', color: '#d97706', of: (m) => m.usciteOrdinarie },
+  { id: 'X', label: 'Imprevisti', color: '#ec4899', of: (m) => m.usciteImprevisti },
 ];
 
 /** Uscite di ogni mese divise per tipo, con una tacca alle entrate: oltre la tacca si è speso di più. */
-export const SpendTypesChart: React.FC<{ months: ComputedMonth[]; year: number }> = ({
-  months,
-  year,
-}) => {
+export const SpendTypesChart: React.FC<{
+  months: ComputedMonth[];
+  year: number;
+  onShowExpenses: (filter: ExpenseFilter) => void;
+}> = ({ months, year, onShowExpenses }) => {
   const { state } = useFinance();
   const { ref, width } = useWidth<HTMLDivElement>();
   const [chosenKey, setChosenKey] = useState<string | null>(null);
@@ -152,33 +160,47 @@ export const SpendTypesChart: React.FC<{ months: ComputedMonth[]; year: number }
           </button>
         )}
       </div>
-      <dl className="space-y-2 tabular-nums">
+      <ul className="tabular-nums">
         {TYPES.map((type) => {
           const value = sum(type.of);
           return (
-            <div key={type.label} className="flex items-center gap-3">
-              <span
-                aria-hidden="true"
-                className="h-3.5 w-3.5 rounded"
-                style={{ backgroundColor: type.color }}
-              />
-              <dt className="flex-1">{type.label}</dt>
-              <dd className="font-semibold">{formatCurrency(value)}</dd>
-              <dd className="w-12 text-right text-[var(--dim)]">
-                {total > 0 ? formatPercent((value / total) * 100, 0) : ''}
-              </dd>
-            </div>
+            <li key={type.id}>
+              <button
+                type="button"
+                onClick={() =>
+                  onShowExpenses({
+                    title: type.label,
+                    monthKeys: scope.map((m) => m.monthKey),
+                    tipologia: type.id,
+                  })
+                }
+                className="flex min-h-9 w-full items-center gap-3 text-left"
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 rounded"
+                  style={{ backgroundColor: type.color }}
+                />
+                <span className="flex-1">{type.label}</span>
+                <span className="font-semibold">{formatCurrency(value)}</span>
+                <span className="w-12 text-right text-[var(--dim)]">
+                  {total > 0 ? formatPercent((value / total) * 100, 0) : ''}
+                </span>
+                <ChevronRight className="h-5 w-5 shrink-0 text-[var(--dim)]" aria-hidden="true" />
+              </button>
+            </li>
           );
         })}
-        <div className="flex items-center gap-3">
+        <li className="flex min-h-9 items-center gap-3">
           <span aria-hidden="true" className="h-[3px] w-3.5 rounded-full bg-[var(--ink)]" />
-          <dt className="flex-1">
+          <span className="flex-1">
             Entrate{chosen >= 0 && !isClosed(shown[chosen]) && ', non ancora complete'}
-          </dt>
-          <dd className="font-semibold">{formatCurrency(sum((m) => m.entrateTotali))}</dd>
-          <dd className="w-12" />
-        </div>
-      </dl>
+          </span>
+          <span className="font-semibold">{formatCurrency(sum((m) => m.entrateTotali))}</span>
+          {/* Lo spazio della percentuale e della freccia delle righe sopra */}
+          <span className="w-20" />
+        </li>
+      </ul>
     </div>
   );
 };

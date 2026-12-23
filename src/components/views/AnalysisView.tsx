@@ -9,6 +9,9 @@ import {
 import { formatCurrency, formatPercent, MONTH_SHORT_IT } from '../../utils/formatters';
 import { normalizeKey } from '../../utils/normalizer';
 import { MonthComparisonCard } from '../MonthComparisonCard';
+import type { ExpenseFilter } from '../../utils/expenseFilter';
+import { ExpenseListDialog } from '../ExpenseListDialog';
+import type { QuickAddEditTarget } from '../QuickAddModal';
 import { CategoryTrends } from '../CategoryTrends';
 import { SpendHabits } from '../SpendHabits';
 import { SpendTypesChart } from '../SpendTypesChart';
@@ -19,9 +22,10 @@ import { Hint } from '../ui/Hint';
 interface AnalysisViewProps {
   /** Apre la scheda sul riepilogo di questo anno. */
   reviewYear?: number | null;
+  onEditExpense: (target: QuickAddEditTarget) => void;
 }
 
-export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null }) => {
+export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null, onEditExpense }) => {
   const { state, timeline } = useFinance();
   const [selectedYear, setSelectedYear] = useState<number>(
     () => reviewYear ?? new Date().getFullYear()
@@ -29,6 +33,8 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
   const yearSection = useRef<HTMLElement>(null);
   const [onlyRelevant, setOnlyRelevant] = useState<boolean>(false);
   const [descQuery, setDescQuery] = useState('');
+  /** Argomento toccato, di cui si vedono le spese. */
+  const [shownExpenses, setShownExpenses] = useState<ExpenseFilter | null>(null);
 
   useEffect(() => {
     if (reviewYear !== null) yearSection.current?.scrollIntoView();
@@ -38,12 +44,13 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
     () => timeline.orderedMonths.filter((m) => m.year === selectedYear),
     [timeline.orderedMonths, selectedYear]
   );
+  const yearKeys = yearMonths.map((m) => m.monthKey);
 
   // 1. Description Ranking
   const descriptionRanking = useMemo(() => {
     const map = new Map<
       string,
-      { label: string; total: number; count: number; primaryCat: string }
+      { label: string; descrizione: string; total: number; count: number; primaryCat: string }
     >();
 
     for (const cm of yearMonths) {
@@ -61,6 +68,7 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
         } else {
           map.set(key, {
             label: displayLabel,
+            descrizione: rawLabel,
             total: u.importo,
             count: 1,
             primaryCat: cat,
@@ -151,7 +159,7 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
 
   return (
     <div>
-      <MonthComparisonCard />
+      <MonthComparisonCard onShowExpenses={setShownExpenses} />
 
       {/* Header */}
       <section
@@ -176,10 +184,18 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
         </select>
       </section>
 
-      <YearReviewCard year={selectedYear} onSelectYear={setSelectedYear} />
+      <YearReviewCard
+        year={selectedYear}
+        onSelectYear={setSelectedYear}
+        onShowExpenses={setShownExpenses}
+      />
 
       <section className="sec grid grid-cols-1 gap-x-16 gap-y-10 lg:grid-cols-2">
-        <SpendTypesChart months={yearMonths} year={selectedYear} />
+        <SpendTypesChart
+          months={yearMonths}
+          year={selectedYear}
+          onShowExpenses={setShownExpenses}
+        />
 
         <div>
           <h2 className="ttl flex justify-between gap-4 tabular-nums">
@@ -213,7 +229,11 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
       {/* Matrix: Categorie x Mesi */}
       <section className="sec">
         <h2 className="ttl">Come cambia ogni categoria</h2>
-        <CategoryTrends key={selectedYear} months={yearMonths} />
+        <CategoryTrends
+          key={selectedYear}
+          months={yearMonths}
+          onShowExpenses={setShownExpenses}
+        />
 
         <h3 className="mt-8 mb-3 text-lg font-medium">Tutte le cifre, mese per mese</h3>
 
@@ -243,21 +263,41 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
               {categoryMatrix.rows.map((row) => (
                 <tr key={row.category.id}>
                   <th className="sticky left-0 z-10 bg-[var(--card)] py-2 pr-3 font-normal whitespace-nowrap">
-                    <span className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShownExpenses({
+                          title: row.category.nome,
+                          monthKeys: yearKeys,
+                          categoria: row.category.nome,
+                        })
+                      }
+                      className="flex items-center gap-2 hover:underline"
+                    >
                       <CategoryIcon name={row.category.nome} className="h-7 w-7" />
                       {row.category.nome}
-                    </span>
+                    </button>
                   </th>
                   {row.cells.map((val, idx) => (
                     <td
                       key={yearMonths[idx].monthKey}
-                      className={`whitespace-nowrap px-3 py-2 text-right tabular-nums ${
-                        val === 0
-                          ? 'text-slate-300 dark:text-slate-600'
-                          : 'text-slate-800 dark:text-slate-200'
-                      }`}
+                      className="whitespace-nowrap text-right tabular-nums text-slate-800 dark:text-slate-200"
                     >
-                      {val === 0 ? '' : formatCurrency(val)}
+                      {val !== 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShownExpenses({
+                              title: row.category.nome,
+                              monthKeys: [yearMonths[idx].monthKey],
+                              categoria: row.category.nome,
+                            })
+                          }
+                          className="w-full px-3 py-2 text-right hover:underline"
+                        >
+                          {formatCurrency(val)}
+                        </button>
+                      )}
                     </td>
                   ))}
                   <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">
@@ -348,7 +388,21 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
               {filteredDescriptions.map((item, idx) => (
                 <tr key={item.label + idx}>
                   <td className="py-2 pr-3 text-slate-500 tabular-nums dark:text-slate-400">{idx + 1}</td>
-                  <td className="px-3 py-2 font-medium">{item.label}</td>
+                  <td className="px-3 py-1 font-medium">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShownExpenses({
+                          title: item.label,
+                          monthKeys: yearKeys,
+                          descrizione: item.descrizione,
+                        })
+                      }
+                      className="w-full py-1 text-left hover:underline"
+                    >
+                      {item.label}
+                    </button>
+                  </td>
                   <td className="px-3 py-2 text-slate-500 dark:text-slate-400">
                     <span className="flex items-center gap-2">
                       <CategoryIcon name={item.primaryCat} className="h-7 w-7" />
@@ -372,6 +426,14 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null })
           </table>
         </div>
       </section>
+
+      {shownExpenses && (
+        <ExpenseListDialog
+          filter={shownExpenses}
+          onClose={() => setShownExpenses(null)}
+          onEditExpense={onEditExpense}
+        />
+      )}
     </div>
   );
 };

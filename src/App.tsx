@@ -72,7 +72,9 @@ const AppContent: React.FC = () => {
           onOpenQuickAdd={handleOpenQuickAdd}
         />
       )}
-      {activeTab === 'analysis' && <AnalysisView reviewYear={reviewYear} />}
+      {activeTab === 'analysis' && (
+        <AnalysisView reviewYear={reviewYear} onEditExpense={handleEditExpense} />
+      )}
       {activeTab === 'recurring' && <RecurringDebtsView />}
       {activeTab === 'settings' && <SettingsView />}
 
