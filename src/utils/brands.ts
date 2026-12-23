@@ -10,6 +10,22 @@ const byWord = BRAND_LOGOS.flatMap((brand) => brand.parole.map((parola) => ({ pa
   (a, b) => b.parola.length - a.parola.length
 );
 
+/** Sotto questa lunghezza un errore di battitura è spesso un'altra parola: "strada" non è Strava. */
+const MIN_TYPO_LENGTH = 7;
+const typoWords = byWord
+  .map(({ parola, brand }) => ({ parola: parola.trim(), brand }))
+  .filter(({ parola }) => parola.length >= MIN_TYPO_LENGTH && !parola.includes(' '));
+
+/** Vero se basta una lettera in più, in meno o diversa; la prima deve essere giusta. */
+function isTypo(a: string, b: string): boolean {
+  if (a[0] !== b[0] || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const restA = a.slice(i);
+  const restB = b.slice(i);
+  return restA.slice(1) === restB.slice(1) || restA.slice(1) === restB || restA === restB.slice(1);
+}
+
 /** Brand riconosciuto nel nome, solo a parola intera: "Timbri" non è TIM. */
 export function brandFromName(name: string): BrandLogo | null {
   const words = name
@@ -18,7 +34,10 @@ export function brandFromName(name: string): BrandLogo | null {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, ' ');
   const text = ` ${words.trim()} `;
-  return byWord.find(({ parola }) => text.includes(parola))?.brand ?? null;
+  const exact = byWord.find(({ parola }) => text.includes(parola));
+  if (exact) return exact.brand;
+  const long = text.split(' ').filter((w) => w.length >= MIN_TYPO_LENGTH - 1);
+  return typoWords.find(({ parola }) => long.some((w) => isTypo(w, parola)))?.brand ?? null;
 }
 
 /** Logo da mostrare: un brand, un'immagine caricata, oppure null per l'icona della categoria. */

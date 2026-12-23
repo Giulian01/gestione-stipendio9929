@@ -9,11 +9,16 @@ test.each([
   ['GOOGLE ONE 100 GB', 'google-one'],
   ['Amazon Prime Video', 'prime-video'],
   ["McDonald's", 'mcdonalds'],
+  ["In's mercato", 'ins'],
+  ['Illiad', 'iliad'],
+  ['Revolout', 'revolut'],
+  ['Spotfy', 'spotify'],
+  ['Nettflix', 'netflix'],
 ])('%s mostra il logo di %s', (name, id) => {
   expect(brandFromName(name)?.id).toBe(id);
 });
 
-test.each(['Viaggio', 'Treni', 'Timbri', 'Windsurf', ''])('%s non è un brand', (name) => {
+test.each(['Viaggio', 'Treni', 'Timbri', 'Windsurf', 'Strada', 'Famiglia', 'Prima rata', ''])('%s non è un brand', (name) => {
   expect(brandFromName(name)).toBeNull();
 });
 
