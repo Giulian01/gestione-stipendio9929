@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useFinance } from '../context/FinanceContext';
+import type { RecurringItem } from '../types/finance';
 import { toLocalIsoDate } from '../utils/financeEngine';
 import { formatCurrency, formatDateFull, formatMonthLabel } from '../utils/formatters';
 import { FREQUENZE } from '../utils/recurrence';
@@ -9,7 +10,7 @@ import {
   subscriptionChoice,
   type SubscriptionCost,
 } from '../utils/subscriptions';
-import { CategoryIcon } from './ui/CategoryIcon';
+import { BrandIcon } from './ui/BrandIcon';
 import { Hint } from './ui/Hint';
 import { ModalDialog } from './ui/ModalDialog';
 
@@ -19,7 +20,7 @@ const SECONDARY_CLASS =
   'btn-2 shrink-0';
 
 /** Quanto costano in un anno le spese fisse che sono abbonamenti, e quali sono aumentate. */
-export const SubscriptionsSection: React.FC = () => {
+export const SubscriptionsSection: React.FC<{ onOpen: (rec: RecurringItem) => void }> = ({ onOpen }) => {
   const { state, addRecurring } = useFinance();
   const [choosing, setChoosing] = useState(false);
   const today = toLocalIsoDate(new Date());
@@ -71,7 +72,7 @@ export const SubscriptionsSection: React.FC = () => {
           </div>
           <ul className="rows mt-4">
             {report.items.map((item) => (
-              <SubscriptionRow key={item.rec.id} item={item} />
+              <SubscriptionRow key={item.rec.id} item={item} onOpen={onOpen} />
             ))}
           </ul>
         </>
@@ -131,21 +132,28 @@ const Total: React.FC<{ label: string; value: number; note: string; warn?: boole
   </div>
 );
 
-const SubscriptionRow: React.FC<{ item: SubscriptionCost }> = ({ item }) => {
+const SubscriptionRow: React.FC<{ item: SubscriptionCost; onOpen: (rec: RecurringItem) => void }> = ({
+  item,
+  onOpen,
+}) => {
   const { updateRecurring } = useFinance();
   const { rec, annuo, aumento, pagatoDiverso } = item;
   const label = FREQUENZE[rec.frequenza ?? 'mensile'].label.toLowerCase();
 
   return (
     <li className="space-y-2 py-3">
-      <div className={`flex items-center gap-3 ${annuo === 0 ? 'opacity-60' : ''}`}>
-        <CategoryIcon name={rec.categoria} />
-        <div className="min-w-0 flex-1">
+      <button
+        type="button"
+        onClick={() => onOpen(rec)}
+        className={`flex w-full items-center gap-3 text-left ${annuo === 0 ? 'opacity-60' : ''}`}
+      >
+        <BrandIcon name={rec.descrizione} logo={rec.logo} category={rec.categoria} />
+        <span className="min-w-0 flex-1">
           <strong className="block truncate text-[1.0625rem] font-medium">{rec.descrizione}</strong>
           <span className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
             {formatCurrency(rec.importo)} {label}
           </span>
-        </div>
+        </span>
         <span className="shrink-0 text-right text-[1.0625rem] font-semibold tabular-nums">
           {annuo > 0 ? (
             <>
@@ -156,7 +164,7 @@ const SubscriptionRow: React.FC<{ item: SubscriptionCost }> = ({ item }) => {
             <span className="text-xs font-medium">{rec.attiva ? 'Non più da pagare' : 'In pausa'}</span>
           )}
         </span>
-      </div>
+      </button>
 
       {aumento && (
         <p className="text-sm text-amber-700 tabular-nums dark:text-amber-300">

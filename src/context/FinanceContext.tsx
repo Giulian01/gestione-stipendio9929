@@ -24,10 +24,12 @@ import {
   matchCategory,
   openMonth,
   suggestKeywordFromDescription,
+  toLocalIsoDate,
 } from '../utils/financeEngine';
 import { formatCurrency } from '../utils/formatters';
 import { payDebt as applyPayment, removePayment, type PaymentInput } from '../utils/debts';
 import { normalizeTypo, slugifyId } from '../utils/normalizer';
+import { editRecurring, isFixedCategory, renameCategory } from '../utils/renaming';
 import { addDeposits, removeDeposits } from '../utils/salarySplit';
 import { saveSafetyCopy } from '../utils/safetyCopies';
 
@@ -90,6 +92,7 @@ interface FinanceContextValue {
   ensureMonthOpen: (monthKey: string) => void;
   updateMonthIncome: (monthKey: string, patch: { bustaPaga?: number; paghetta?: number }) => void;
   addExtraIncome: (monthKey: string, income: Omit<ExtraIncome, 'id'>) => void;
+  updateExtraIncome: (monthKey: string, incomeId: string, patch: Omit<ExtraIncome, 'id'>) => void;
   deleteExtraIncome: (monthKey: string, incomeId: string) => void;
   addExpense: (monthKey: string, expense: Omit<Expense, 'id'>) => void;
   /** Come addExpense, ma apre il mese e si può annullare. */
@@ -229,6 +232,18 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       };
     });
   }, []);
+
+  const updateExtraIncome = useCallback(
+    (monthKey: string, incomeId: string, patch: Omit<ExtraIncome, 'id'>) => {
+      setState(
+        updateMonth(monthKey, (m) => ({
+          ...m,
+          altreEntrate: m.altreEntrate.map((inc) => (inc.id === incomeId ? { ...inc, ...patch } : inc)),
+        }))
+      );
+    },
+    []
+  );
 
   const deleteExtraIncome = useCallback(
     (monthKey: string, incomeId: string) => {
@@ -418,35 +433,9 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const updateCategory = useCallback((id: string, patch: Partial<CategoryDef>) => {
     setState((prev) => {
-      const oldCat = prev.categories.find((c) => c.id === id);
-      const nextCategories = prev.categories.map((c) => (c.id === id ? { ...c, ...patch } : c));
-      if (!oldCat || !patch.nome || patch.nome === oldCat.nome) {
-        return { ...prev, categories: nextCategories };
-      }
-      const oldName = oldCat.nome;
-      const newName = patch.nome;
-      const nextRules = prev.keywordRules.map((r) =>
-        r.categoria === oldName ? { ...r, categoria: newName } : r
-      );
-      const nextRecurring = prev.recurring.map((r) =>
-        r.categoria === oldName ? { ...r, categoria: newName } : r
-      );
-      const nextMonths: Record<string, MonthData> = {};
-      for (const [k, m] of Object.entries(prev.months)) {
-        nextMonths[k] = {
-          ...m,
-          uscite: m.uscite.map((u) =>
-            u.catManuale === oldName ? { ...u, catManuale: newName } : u
-          ),
-        };
-      }
-      return {
-        ...prev,
-        categories: nextCategories,
-        keywordRules: nextRules,
-        recurring: nextRecurring,
-        months: nextMonths,
-      };
+      const { nome, ...look } = patch;
+      const renamed = nome === undefined ? prev : renameCategory(prev, id, nome);
+      return { ...renamed, categories: renamed.categories.map((c) => (c.id === id ? { ...c, ...look } : c)) };
     });
   }, []);
 
@@ -464,7 +453,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const { categories, keywordRules } = stateRef.current;
       const index = categories.findIndex((c) => c.id === id);
       const target = categories[index];
-      if (!target || target.nome === 'Altro' || target.nome === 'Investimenti') return;
+      if (!target || isFixedCategory(target.nome)) return;
       applyWithUndo(
         `Categoria "${target.nome}" eliminata`,
         (prev) => ({
@@ -530,21 +519,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, []);
 
   const updateRecurring = useCallback((id: string, patch: Partial<RecurringItem>) => {
-    setState((prev) => ({
-      ...prev,
-      recurring: prev.recurring.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              ...patch,
-              descrizione:
-                patch.descrizione !== undefined
-                  ? normalizeTypo(patch.descrizione)
-                  : r.descrizione,
-            }
-          : r
-      ),
-    }));
+    setState((prev) => editRecurring(prev, id, patch, toLocalIsoDate(new Date())));
   }, []);
 
   const deleteRecurring = useCallback(
@@ -751,6 +726,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ensureMonthOpen,
       updateMonthIncome,
       addExtraIncome,
+      updateExtraIncome,
       deleteExtraIncome,
       addExpense,
       addFrequentExpense,
@@ -794,6 +770,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ensureMonthOpen,
       updateMonthIncome,
       addExtraIncome,
+      updateExtraIncome,
       deleteExtraIncome,
       addExpense,
       addFrequentExpense,

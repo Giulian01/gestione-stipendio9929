@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { CategoryDef } from '../types/finance';
 import { CATEGORY_COLORS } from '../utils/categoryStyle';
+import { normalizeKey } from '../utils/normalizer';
+import { isFixedCategory } from '../utils/renaming';
 import { CATEGORY_ICONS } from './ui/CategoryIcon';
 import { ModalDialog } from './ui/ModalDialog';
 
@@ -19,15 +21,66 @@ const COLOR_NAMES = [
   'Grigio',
 ];
 
-/** Colore e icona di una categoria; la scelta si salva subito. */
+/** Il nome si salva con il pulsante: durante la scrittura passerebbe da nomi a metà. */
+const NameForm: React.FC<{
+  category: CategoryDef;
+  categories: CategoryDef[];
+  onSave: (nome: string) => void;
+}> = ({ category, categories, onSave }) => {
+  const [name, setName] = useState(category.nome);
+  const clean = name.trim();
+  const taken = categories.some((c) => c.id !== category.id && normalizeKey(c.nome) === normalizeKey(clean));
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (clean && !taken) onSave(clean);
+      }}
+    >
+      <label htmlFor="cat-name" className="hint block">
+        Nome
+      </label>
+      <div className="mt-1 flex gap-2">
+        <input
+          id="cat-name"
+          type="text"
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          aria-invalid={taken}
+          className="field min-w-0 flex-1"
+        />
+        {clean !== category.nome && (
+          <button type="submit" disabled={!clean || taken} className="btn">
+            Salva
+          </button>
+        )}
+      </div>
+      {taken && <p role="alert" className="hint mt-1">C&apos;è già una categoria con questo nome.</p>}
+    </form>
+  );
+};
+
+/** Nome, colore e icona di una categoria; colore e icona si salvano subito. */
 export const CategoryLookDialog: React.FC<{
   category: CategoryDef | null;
-  onChange: (patch: Partial<Pick<CategoryDef, 'colore' | 'icona'>>) => void;
+  categories: CategoryDef[];
+  onChange: (patch: Partial<Pick<CategoryDef, 'nome' | 'colore' | 'icona'>>) => void;
   onClose: () => void;
-}> = ({ category, onChange, onClose }) => (
+}> = ({ category, categories, onChange, onClose }) => (
   <ModalDialog open={category !== null} onClose={onClose} title={category?.nome ?? ''}>
     {category && (
       <div className="space-y-5">
+        {isFixedCategory(category.nome) ? (
+          <p className="hint">Il nome di questa categoria serve ai calcoli e non si può cambiare.</p>
+        ) : (
+          <NameForm
+            key={category.nome}
+            category={category}
+            categories={categories}
+            onSave={(nome) => onChange({ nome })}
+          />
+        )}
         <fieldset>
           <legend className="hint mb-2">Colore</legend>
           <div className="grid grid-cols-6 justify-items-center gap-y-2">

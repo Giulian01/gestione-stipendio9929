@@ -103,6 +103,8 @@ export interface RecurringItem {
   meseFine?: string;
   /** Scelta dell'utente; assente = lo decide la categoria. */
   abbonamento?: boolean;
+  /** Id di un brand, immagine caricata (data:image) o "nessuno"; assente = lo decide il nome. */
+  logo?: string;
 }
 
 export interface DebtPayment {

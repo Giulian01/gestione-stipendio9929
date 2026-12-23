@@ -1,14 +1,15 @@
 import React from 'react';
+import type { RecurringItem } from '../types/finance';
 import { useFinance } from '../context/FinanceContext';
 import { toLocalIsoDate } from '../utils/financeEngine';
-import { CategoryIcon } from './ui/CategoryIcon';
+import { BrandIcon } from './ui/BrandIcon';
 import { formatCurrency, formatDayMonth } from '../utils/formatters';
 import { FREQUENZE, upcomingDeadlines } from '../utils/recurrence';
 
 const MONTHLY_DAYS = 30;
 
 /** Prossimi pagamenti: tutto entro 30 giorni, più trimestrali e annuali anche se lontane. */
-export const DeadlinesPanel: React.FC = () => {
+export const DeadlinesPanel: React.FC<{ onOpen: (rec: RecurringItem) => void }> = ({ onOpen }) => {
   const { state } = useFinance();
   const today = toLocalIsoDate(new Date());
   const daysTo = (date: string) => Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
@@ -26,8 +27,9 @@ export const DeadlinesPanel: React.FC = () => {
         {deadlines.map(({ rec, date }) => {
           const days = daysTo(date);
           return (
-            <li key={rec.id} className="flex items-center gap-3 py-2.5">
-              <CategoryIcon name={rec.categoria} />
+            <li key={rec.id}>
+              <button type="button" onClick={() => onOpen(rec)} className="flex w-full items-center gap-3 py-2.5 text-left">
+              <BrandIcon name={rec.descrizione} logo={rec.logo} category={rec.categoria} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[1.0625rem]">{rec.descrizione}</span>
                 <span className="hint">
@@ -38,6 +40,7 @@ export const DeadlinesPanel: React.FC = () => {
                 </span>
               </span>
               <span className="shrink-0 text-[1.0625rem] font-semibold tabular-nums">{formatCurrency(rec.importo)}</span>
+              </button>
             </li>
           );
         })}
