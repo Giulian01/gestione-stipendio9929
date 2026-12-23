@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import type { ComputedMonth } from '../types/finance';
 import { categoryLook } from '../utils/categoryStyle';
+import type { ExpenseFilter } from '../utils/expenseFilter';
 import { getCurrentMonthKey } from '../utils/financeEngine';
 import {
   formatCurrency,
@@ -18,7 +19,10 @@ import { CategoryIcon } from './ui/CategoryIcon';
 const SHOWN = 6;
 
 /** Una categoria in grande e tutte le altre in piccolo: si tocca quella da guardare. */
-export const CategoryTrends: React.FC<{ months: ComputedMonth[] }> = ({ months }) => {
+export const CategoryTrends: React.FC<{
+  months: ComputedMonth[];
+  onShowExpenses: (filter: ExpenseFilter) => void;
+}> = ({ months, onShowExpenses }) => {
   const { state } = useFinance();
   const [chosenName, setChosenName] = useState<string | null>(null);
   const [chosenMonth, setChosenMonth] = useState<number | null>(null);
@@ -114,6 +118,24 @@ export const CategoryTrends: React.FC<{ months: ComputedMonth[] }> = ({ months }
           </>
         )}
       </p>
+      <button
+        type="button"
+        onClick={() =>
+          onShowExpenses({
+            title: category.name,
+            monthKeys:
+              chosenMonth === null
+                ? shown.map((m) => m.monthKey)
+                : [shown[chosenMonth].monthKey],
+            categoria: category.name,
+          })
+        }
+        className="btn-2"
+      >
+        {chosenMonth === null
+          ? 'Vedi tutte le spese'
+          : `Vedi le spese di ${MONTH_NAMES_IT[shown[chosenMonth].month - 1].toLowerCase()}`}
+      </button>
 
       <ul className="mt-5 grid grid-cols-2 gap-2 md:grid-cols-3">
         {(all ? categories : categories.slice(0, SHOWN)).map((c) => {

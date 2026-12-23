@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
+import type { ExpenseFilter } from '../utils/expenseFilter';
 import { getCurrentMonthKey } from '../utils/financeEngine';
 import { formatCurrency, formatMonthLabel, formatPercent } from '../utils/formatters';
 import type { MonthTotals } from '../utils/monthComparison';
@@ -33,10 +35,15 @@ const Fact: React.FC<{ label: string; children: React.ReactNode }> = ({ label, c
 interface YearReviewCardProps {
   year: number;
   onSelectYear: (year: number) => void;
+  onShowExpenses: (filter: ExpenseFilter) => void;
 }
 
 /** Com'è andato l'anno e cosa cambiare nel successivo, dai dati sul dispositivo. */
-export const YearReviewCard: React.FC<YearReviewCardProps> = ({ year, onSelectYear }) => {
+export const YearReviewCard: React.FC<YearReviewCardProps> = ({
+  year,
+  onSelectYear,
+  onShowExpenses,
+}) => {
   const { state, timeline } = useFinance();
   const currentMonthKey = getCurrentMonthKey();
   const review = useMemo(
@@ -159,15 +166,29 @@ export const YearReviewCard: React.FC<YearReviewCardProps> = ({ year, onSelectYe
           <h3 className="text-lg font-medium">Dove sono andati i soldi</h3>
           <ul className="rows mt-2">
             {review.topCategories.slice(0, TOP_CATEGORIES).map((c) => (
-              <li key={c.categoria} className="flex items-center gap-3 py-2">
-                <CategoryIcon name={c.categoria} className="h-9 w-9" />
-                <span className="min-w-0 flex-1 truncate">{c.categoria}</span>
-                <span className="font-medium whitespace-nowrap tabular-nums">
-                  {formatCurrency(c.importo)}{' '}
-                  <span className="font-normal text-slate-500 dark:text-slate-400">
-                    ({formatPercent(c.percent)})
+              <li key={c.categoria}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onShowExpenses({
+                      title: c.categoria,
+                      monthKeys: review.monthKeys,
+                      categoria: c.categoria,
+                      senzaInvestimenti: true,
+                    })
+                  }
+                  className="flex w-full items-center gap-3 py-2 text-left"
+                >
+                  <CategoryIcon name={c.categoria} className="h-9 w-9" />
+                  <span className="min-w-0 flex-1 truncate">{c.categoria}</span>
+                  <span className="font-medium whitespace-nowrap tabular-nums">
+                    {formatCurrency(c.importo)}{' '}
+                    <span className="font-normal text-slate-500 dark:text-slate-400">
+                      ({formatPercent(c.percent)})
+                    </span>
                   </span>
-                </span>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-[var(--dim)]" aria-hidden="true" />
+                </button>
               </li>
             ))}
           </ul>
