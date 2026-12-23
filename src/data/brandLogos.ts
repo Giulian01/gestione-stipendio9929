@@ -3,7 +3,8 @@
  * quali spese ci sono. I marchi appartengono ai rispettivi proprietari.
  *
  * Disegni ricavati, con colori e ritagli adattati, da: theSVG (MIT), selfh.st/icons (CC BY 4.0) e
- * Arcticons (CC BY-SA 4.0). Quelli fatti solo di testo sono targhette con il nome, non il logo vero.
+ * Arcticons (CC BY-SA 4.0); Famila e Pepco da Wikimedia Commons. Quelli fatti solo di testo sono
+ * targhette con il nome, non il logo vero.
  */
 export interface BrandLogo {
   id: string;
@@ -730,15 +731,6 @@ export const BRAND_LOGOS: BrandLogo[] = [
     svg: '<g stroke-width="2.2"><path fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" d="M11.553 39.113c2.44 2.924 5.37 4.387 9.763 4.387h5.857c5.37 0 9.762-4.387 9.762-9.75S32.542 24 27.173 24h-6.345c-5.37 0-9.763-4.387-9.763-9.75s4.393-9.75 9.763-9.75h5.857c4.393 0 7.321.975 9.762 4.388"/></g>',
   },
   {
-    id: 'famila',
-    nome: 'Famila',
-    parole: ['famila'],
-    sfondo: '#d6001c',
-    scala: 100,
-    viewBox: '0 0 100 100',
-    svg: '<text x="50" y="50" dy=".35em" text-anchor="middle" textLength="78" lengthAdjust="spacingAndGlyphs" font-family="Arial, Helvetica, Roboto, sans-serif" font-weight="800" font-size="21" fill="#ffffff">famila</text>',
-  },
-  {
     id: 'conad',
     nome: 'Conad',
     parole: ['conad'],
@@ -793,15 +785,6 @@ export const BRAND_LOGOS: BrandLogo[] = [
     svg: '<text x="50" y="50" dy=".35em" text-anchor="middle" textLength="80" lengthAdjust="spacingAndGlyphs" font-family="Arial, Helvetica, Roboto, sans-serif" font-weight="800" font-size="22" fill="#ffffff">ACTION</text>',
   },
   {
-    id: 'pepco',
-    nome: 'Pepco',
-    parole: ['pepco'],
-    sfondo: '#0b3fa0',
-    scala: 100,
-    viewBox: '0 0 100 100',
-    svg: '<text x="50" y="50" dy=".35em" text-anchor="middle" textLength="76" lengthAdjust="spacingAndGlyphs" font-family="Arial, Helvetica, Roboto, sans-serif" font-weight="800" font-size="25" fill="#ffffff">PEPCO</text>',
-  },
-  {
     id: 'q8',
     nome: 'Q8',
     parole: ['q8'],
@@ -854,5 +837,23 @@ export const BRAND_LOGOS: BrandLogo[] = [
     scala: 100,
     viewBox: '0 0 100 100',
     svg: '<text x="50" y="50" dy=".35em" text-anchor="middle" textLength="76" lengthAdjust="spacingAndGlyphs" font-family="Arial, Helvetica, Roboto, sans-serif" font-weight="800" font-size="25" fill="#ffffff">SPACE</text>',
+  },
+  {
+    id: 'famila',
+    nome: 'Famila',
+    parole: ['famila'],
+    sfondo: '#ffffff',
+    scala: 80,
+    viewBox: '0 0 249 101',
+    svg: '<image width="249" height="101" href="data:image/webp;base64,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"/>',
+  },
+  {
+    id: 'pepco',
+    nome: 'Pepco',
+    parole: ['pepco'],
+    sfondo: '#0078e3',
+    scala: 84,
+    viewBox: '0 0 198 74',
+    svg: '<image width="198" height="74" href="data:image/webp;base64,UklGRswEAABXRUJQVlA4TMAEAAAvxUASEDVIchtJkqT5/6cJdHq4mwfmuGVGSIBk27Qr27Zt27Zt28m3Gdu2bZu3Ytu2rSNBkuS4jXJ87L09AEmAeML7X8AiRI/Dh+EGEqw40EBzBxEGHOiguQACOU486OBags3IF2GCeGBLYVH0VIXHFnCWETgbsoCmDECakXnakFaRctAE1ANpQ0TXhwVCKXo2umwKIrxKogcmYCgvaNLZcjLFcwNjIqzpg8gU0B2clKVvKhYJn8ZoNja0AHMZiegAglKXAgUBdUSkJX04GUHykGRTGrMDRBXwlqVzknERBfQUcAJkhaLHLozmImSuueBA1jYfXSBtEgTIa1p3lbDTZALZ2PTh5es4azNg6PjS3wxtBm8RUTUdhfOm0xS26+3A4AyCzlENYm4mpQ4IiSMMLD3RD7vrxBKBI4h3QbuMgIMkhDUI3XMyPEyaItDnMVeZaRmqUXzr4zGoWXh0+pls62haX0tLdCP4Nl6o54/aaDBcHFOWcfFOJaHGIVW0z04o4dWdsDfmU1TjoGsgOu6J8RlS09CrnFXjCmagpsGfcBfc8YLGcakx4L0jZIWamZN8eRvvC3VBvod/w6/VaMnVk3iTMlRQO6ApxCXxlJXcs2xFGuYT3XSl9COhYxpgckG246HFYMYhWwjr3Tv0vohHbUJpEdDBwVrtY1coSjTQogUvs5o+/DN9Xr/efAU2M/D2ZtQEfehbUrcZEu0l0khEGr8g0VpN1YDPqg80BbwCwlK91leZGI/7txV5BatVvsS7IqjuyerPb+CxYuQSXWXNLOQVirLSVLcrO/09aKq7/F0sQSmgdZJ19BIRXShDwLooXaGs2zfYe+hawrFrQelNnDqW9lhc4V8XykPZIG3fAHf8uElQx9gemSsUdM9NRw8tS3h25NykoVuoVOyhuMLMw0oBKmvWErwCXMrETSWTqoLH/ll28a9JqBf1vb/GYJXJ0oTfCr0CwWUMVgjVc4Z7TK3wnngJcQnWeCrXOAsJCPpQkGufxyHh2Z7hIxCOc89V+XbNh2jRh6ebfRCrq304JKEvImO4yKnVk5FrPCy2Y4yGPoxlIyNjGiMoCVDhd8BCgNI4rItR/mgkPgMBdnMf8c6xHWLf4l69r3mid0x9Iwo1jncNFkkr57rpDkryjqmummMzaVCrQcSM3JQ0hvoRdhOstPOjkFd8KCMlCX6ctdDI7gwdyfu+vYGSGsZBcgRgYlphhznCcsSgNfzuOU4zfeNxG5vw7OXI4ghbR8uZb2Jken1+ee36+JQ1h9OOvm/aQIs5z5eaH8hrWgi8no5IRiRw80PdT4gDovgczJYvFNBgoqOgyYFuXm2bA2RxXPzR4O3GuZonkIp2nyun37ac5c6IEi222iO1yPtNFT+ngbSwzXuGOOG77yN60shLs72h10lr85S2F/ES7nzcBFxFfViJkBrP6SO2fsHEXgEjP8J1iELAl3j/JmHEK932zzREL4kzir9gFt5XVN/r5qXJUn9ky2S1C5XR4rDoA5+tlpA0m7SWvZ/tV+wschLUGVIjgMB+Z0BDjBpDmqRwgHJhL01JkgZDqvzBtW4DChtZuoypEEBol42NLH2WTGkSiO0n1MK1uvhG8DvXn+r+tVYv"/>',
   },
 ];
