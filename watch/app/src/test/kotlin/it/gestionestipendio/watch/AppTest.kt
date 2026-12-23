@@ -12,7 +12,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.wear.compose.material3.AppScaffold
 import com.github.takahirom.roborazzi.captureRoboImage
-import it.gestionestipendio.watch.core.DeviceCode
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -30,7 +29,7 @@ class AppTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private fun ui(change: UiState.() -> UiState = { this }) =
-        UiState(ready = true, configured = true, loggedIn = true, snapshot = sampleSnapshot(), today = SAMPLE_DAY).change()
+        UiState(ready = true, loggedIn = true, snapshot = sampleSnapshot(), today = SAMPLE_DAY).change()
 
     private fun show(content: @androidx.compose.runtime.Composable () -> Unit) =
         rule.setContent { WatchTheme { AppScaffold { content() } } }
@@ -43,7 +42,7 @@ class AppTest {
     @Test
     fun `scorrendo si leggono tutte le informazioni generali`() {
         var others = 0
-        show { HomeScreen(ui(), {}, {}, { others++ }) }
+        show { HomeScreen(ui(), {}, { others++ }) }
         rule.onNodeWithText("342,00\u00a0€").assertIsDisplayed()
         rule.onNodeWithText("spesi a dicembre").assertIsDisplayed()
         picture("home-1")
@@ -64,19 +63,24 @@ class AppTest {
 
     @Test
     fun `senza data dello stipendio mostra il conto e dice dove impostarla`() {
-        show { HomeScreen(ui { copy(snapshot = sampleSnapshot(salary = null)) }, {}, {}, {}) }
+        show { HomeScreen(ui { copy(snapshot = sampleSnapshot(salary = null)) }, {}, {}) }
         scrollTo("Sul conto")
         rule.onNodeWithText("Scegli la data dello stipendio dal telefono").assertIsDisplayed()
         picture("home-senza-data")
     }
 
     @Test
-    fun `il codice di Google e leggibile per intero`() {
-        val code = DeviceCode("d", "GQVQ-JKEC", "https://www.google.com/device", 1800, 5)
-        show { LoginScreen(ui { copy(loggedIn = false, snapshot = null, login = Login.Waiting(code)) }, {}, {}) }
-        rule.onNodeWithText("GQVQ-JKEC").assertIsDisplayed()
-        rule.onNodeWithText("google.com/device").assertIsDisplayed()
-        picture("codice")
+    fun `senza accesso dice cosa fare dal computer`() {
+        show { ConnectScreen() }
+        rule.onNodeWithText("2-collega-google.bat", substring = true).assertIsDisplayed()
+        picture("collega")
+    }
+
+    @Test
+    fun `con l'accesso scaduto le cifre restano e si legge come ricollegarsi`() {
+        show { HomeScreen(ui { copy(loggedIn = false) }, {}, {}) }
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("scaduto", substring = true))
+        picture("accesso-scaduto")
     }
 
     @Test

@@ -1,7 +1,6 @@
 package it.gestionestipendio.watch.core
 
 import java.io.File
-import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import kotlinx.serialization.json.Json
@@ -12,6 +11,8 @@ import kotlinx.serialization.json.put
 
 /** Su Drive non c'è ancora il file: lo crea la PWA. */
 class SyncFileMissing : Exception("Su Google Drive non ci sono ancora dati. Sincronizza prima dal telefono.")
+
+private const val ACCESS = "accesso.json"
 
 data class Snapshot(val state: FinanceState, val syncedAtMillis: Long)
 
@@ -42,34 +43,17 @@ class WatchRepository(
 
     private fun readObject(name: String): JsonObject? = read(name)?.let { Json.parseToJsonElement(it).jsonObject }
 
-    var client: OAuthClient?
-        get() = synchronized(dataLock) {
-            readObject("client.json")?.let { OAuthClient(it.text("id")!!, it.text("secret")!!) }
-        }
-        set(value) = synchronized(dataLock) {
-            if (value == client) return
-            write("client.json", buildJsonObject { put("id", value!!.id); put("secret", value.secret) }.toString())
-            // Un accesso concesso a un altro client non vale più
-            forgetLogin()
-        }
+    val loggedIn: Boolean get() = synchronized(dataLock) { File(dir, ACCESS).exists() }
 
-    val loggedIn: Boolean get() = synchronized(dataLock) { File(dir, "login.json").exists() }
-
-    private fun forgetLogin() {
-        File(dir, "login.json").delete()
+    /** Salva l'accesso ottenuto sul computer: vale da subito e sostituisce quello di prima. */
+    fun connect(client: OAuthClient, refreshToken: String) = synchronized(dataLock) {
+        write(ACCESS, buildJsonObject { put("id", client.id); put("secret", client.secret); put("refreshToken", refreshToken) }.toString())
         accessToken = null
     }
 
-    fun startLogin(): DeviceCode = auth.requestDeviceCode(client ?: throw ClientRejected("mancante"))
-
-    fun pollLogin(code: DeviceCode): PollResult {
-        val result = auth.poll(client ?: throw ClientRejected("mancante"), code)
-        if (result is PollResult.Granted) synchronized(dataLock) {
-            val refresh = result.token.refreshToken ?: throw IOException("Google non ha concesso un accesso duraturo.")
-            write("login.json", buildJsonObject { put("refreshToken", refresh) }.toString())
-            remember(result.token)
-        }
-        return result
+    private fun forgetLogin() {
+        File(dir, ACCESS).delete()
+        accessToken = null
     }
 
     private fun remember(token: AccessToken) {
@@ -79,9 +63,9 @@ class WatchRepository(
 
     private fun validToken(): String {
         synchronized(dataLock) { accessToken?.takeIf { clock() < accessTokenExpiry }?.let { return it } }
-        val refresh = synchronized(dataLock) { readObject("login.json")?.text("refreshToken") } ?: throw LoginRequired()
+        val access = synchronized(dataLock) { readObject(ACCESS) } ?: throw LoginRequired()
         val token = try {
-            auth.refresh(client ?: throw ClientRejected("mancante"), refresh)
+            auth.refresh(OAuthClient(access.text("id")!!, access.text("secret")!!), access.text("refreshToken")!!)
         } catch (e: LoginRequired) {
             synchronized(dataLock) { forgetLogin() }
             throw e

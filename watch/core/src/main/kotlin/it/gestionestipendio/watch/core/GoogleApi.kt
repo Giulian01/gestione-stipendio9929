@@ -8,7 +8,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
-private const val SCOPE = "https://www.googleapis.com/auth/drive.appdata"
 private const val SYNC_FILENAME = "gestione-stipendio-sync.json"
 
 /** L'accesso è scaduto o è stato revocato: serve un nuovo collegamento. */
@@ -21,23 +20,7 @@ class HttpFailure(val status: Int, val body: String) : IOException("Errore di Go
 
 data class OAuthClient(val id: String, val secret: String)
 
-data class DeviceCode(
-    val deviceCode: String,
-    val userCode: String,
-    val verificationUrl: String,
-    val expiresInSeconds: Long,
-    val intervalSeconds: Long,
-)
-
-data class AccessToken(val value: String, val expiresInSeconds: Long, val refreshToken: String?)
-
-sealed interface PollResult {
-    data class Granted(val token: AccessToken) : PollResult
-    data object Pending : PollResult
-    data object SlowDown : PollResult
-    data object Denied : PollResult
-    data object Expired : PollResult
-}
+data class AccessToken(val value: String, val expiresInSeconds: Long)
 
 private fun request(url: String, method: String = "GET", token: String? = null, type: String? = null, body: String? = null): String {
     val connection = URI(url).toURL().openConnection() as HttpURLConnection
@@ -71,7 +54,10 @@ private fun parse(text: String): JsonObject =
 private fun HttpFailure.error(): String? =
     runCatching { Json.parseToJsonElement(body).jsonObject.text("error") }.getOrNull()
 
-/** Accesso "TV e dispositivi con input limitato": il codice mostrato qui si conferma dal telefono. */
+/**
+ * Rinnova l'accesso concesso dal computer (installazione/collega-google.ps1). Il codice da scrivere sul
+ * telefono non è possibile: Google lo rifiuta per drive.appdata con invalid_scope.
+ */
 class GoogleAuth(private val baseUrl: String = "https://oauth2.googleapis.com") {
     private fun post(path: String, vararg fields: Pair<String, String>) =
         parse(request("$baseUrl$path", "POST", type = "application/x-www-form-urlencoded", body = form(*fields)))
@@ -79,40 +65,7 @@ class GoogleAuth(private val baseUrl: String = "https://oauth2.googleapis.com") 
     private fun JsonObject.toToken() = AccessToken(
         text("access_token") ?: throw IOException("Risposta di Google non valida."),
         number("expires_in").toLong(),
-        text("refresh_token"),
     )
-
-    fun requestDeviceCode(client: OAuthClient): DeviceCode = try {
-        val r = post("/device/code", "client_id" to client.id, "scope" to SCOPE)
-        DeviceCode(
-            r.text("device_code")!!, r.text("user_code")!!,
-            r.text("verification_url") ?: r.text("verification_uri") ?: "https://www.google.com/device",
-            r.number("expires_in").toLong(),
-            r.number("interval").toLong().coerceAtLeast(5),
-        )
-    } catch (e: HttpFailure) {
-        if (e.status in 400..401) throw ClientRejected(e.error() ?: e.status.toString())
-        throw e
-    }
-
-    fun poll(client: OAuthClient, code: DeviceCode): PollResult = try {
-        PollResult.Granted(
-            post(
-                "/token",
-                "client_id" to client.id, "client_secret" to client.secret, "device_code" to code.deviceCode,
-                "grant_type" to "urn:ietf:params:oauth:grant-type:device_code",
-            ).toToken(),
-        )
-    } catch (e: HttpFailure) {
-        when (val error = e.error()) {
-            "authorization_pending" -> PollResult.Pending
-            "slow_down" -> PollResult.SlowDown
-            "access_denied" -> PollResult.Denied
-            "expired_token", "invalid_grant" -> PollResult.Expired
-            "invalid_client", "unauthorized_client" -> throw ClientRejected(error)
-            else -> throw e
-        }
-    }
 
     fun refresh(client: OAuthClient, refreshToken: String): AccessToken = try {
         post(

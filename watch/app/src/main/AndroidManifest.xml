@@ -100,7 +100,7 @@
                 android:value="3600" />
         </service>
 
-        <!-- Riceve i dati del client Google dallo script di installazione. Solo adb ha il permesso DUMP:
+        <!-- Riceve l'accesso a Google dallo script di installazione. Solo adb ha il permesso DUMP:
              nessuna app sull'orologio può inviarli. -->
         <receiver
             android:name=".ClientReceiver"
