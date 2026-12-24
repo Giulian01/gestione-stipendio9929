@@ -14,7 +14,7 @@ function movementRef(monthKey: string, movement: Movement): string {
 }
 
 /** Falso se il movimento era già compreso nel saldo inserito alla ripartenza. */
-function isAfterRestart(restart: BalanceRestart, monthKey: string, movement: Movement): boolean {
+export function isAfterRestart(restart: BalanceRestart, monthKey: string, movement: Movement): boolean {
   if (movement.data && movement.data !== restart.data) return movement.data > restart.data;
   if (!movement.data && monthKey < restartMonthKey(restart)) return false;
   return !restart.movimentiCompresi.includes(movementRef(monthKey, movement));
