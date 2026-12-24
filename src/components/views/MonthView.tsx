@@ -32,6 +32,7 @@ import { ExpenseRow } from '../ui/ExpenseRow';
 import { ModalDialog } from '../ui/ModalDialog';
 import { CategoryCard } from '../CategoryCard';
 import { CuriositaCard } from '../CuriositaCard';
+import { PaydayBalance } from '../PaydayBalance';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { MonthCalendar } from '../ui/MonthCalendar';
 import { Hint } from '../ui/Hint';
@@ -357,6 +358,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
               </p>
             </div>
           </div>
+
+          {isCurrent && <PaydayBalance />}
 
           <div className="mt-5">
             <MonthCalendar
