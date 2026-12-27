@@ -3,6 +3,7 @@ import { useFinance } from '../context/FinanceContext';
 import { computeBalanceAtPayday } from '../utils/balanceAtPayday';
 import { toLocalIsoDate } from '../utils/financeEngine';
 import { formatCurrency, formatDayMonth } from '../utils/formatters';
+import { SalaryArrival } from './SalaryArrival';
 import { RollingAmount } from './ui/RollingAmount';
 
 /** Nel mese in corso: quanto resta sul conto fino al prossimo stipendio. */
@@ -25,6 +26,7 @@ export const PaydayBalance: React.FC = () => {
     expected,
     today,
   );
+  const written = bustaNonArrivata !== 0;
   const date = formatDayMonth(expected.data);
   let when = `previsto verso il ${date}`;
   if (expected.data === today) when = 'previsto oggi';
@@ -45,11 +47,25 @@ export const PaydayBalance: React.FC = () => {
           ? 'dopo le spese inserite e quelle fisse in arrivo'
           : 'dopo le spese inserite fino a oggi'}
       </p>
-      <p className="hint mt-1 tabular-nums">
-        Stipendio {when}.
-        {bustaNonArrivata !== 0 &&
-          ` I suoi ${formatCurrency(bustaNonArrivata)} qui non sono contati.`}
-      </p>
+      {/* Chi l'ha già scritta non deve leggere che è in ritardo, ma che manca la conferma */}
+      {!(written && daysLate > 0) && <p className="hint mt-1 tabular-nums">Stipendio {when}.</p>}
+      {written && (
+        <p className="mt-3 tabular-nums">
+          Hai già scritto la busta paga di {formatCurrency(bustaNonArrivata)}, ma non hai confermato
+          che è arrivata.{' '}
+          {expected.monthKey <= today.slice(0, 7)
+            ? 'La cifra in alto la conta, questa no.'
+            : 'Per ora qui non è contata.'}
+        </p>
+      )}
+      <SalaryArrival
+        expected={expected}
+        written={bustaNonArrivata}
+        label={
+          written ? 'Sì, è arrivata' : expected.data <= today ? 'È arrivato lo stipendio' : null
+        }
+        className="btn mt-3"
+      />
     </div>
   );
 };

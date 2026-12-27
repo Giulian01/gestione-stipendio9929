@@ -2,12 +2,10 @@ import React, { useState } from 'react';
 import { CalendarClock, HandCoins, PiggyBank, Wallet, type LucideIcon } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import type { ExpectedSalary } from '../types/finance';
-import { formatAmountInput, parseAmount } from '../utils/amount';
 import {
   computeDailyBudget,
   DEFAULT_PAYDAY,
   nextMonthKey,
-  salaryAfter,
   suggestSalaryDate,
 } from '../utils/dailyBudget';
 import { getCurrentMonthKey, toLocalIsoDate } from '../utils/financeEngine';
@@ -15,7 +13,7 @@ import { totalSetAside } from '../utils/goals';
 import { formatCurrency, formatDayMonth, formatMonthLabel } from '../utils/formatters';
 import { tapFeedback } from '../utils/haptics';
 import { BalanceRestart } from './BalanceRestart';
-import { SalarySplitForm } from './SalarySplitForm';
+import { SalaryArrival } from './SalaryArrival';
 import { ModalDialog } from './ui/ModalDialog';
 
 const PARTS: Record<string, { label: string; color: string; Icon: LucideIcon }> = {
@@ -27,35 +25,14 @@ const PARTS: Record<string, { label: string; color: string; Icon: LucideIcon }> 
 
 /** Quanto c'è sul conto e quanto se ne può spendere al giorno; il resto sta nei dettagli. */
 export const HomeToday: React.FC = () => {
-  const { state, timeline, updateSettings, updateMonthIncome } = useFinance();
+  const { state, timeline, updateSettings } = useFinance();
   const [editing, setEditing] = useState(false);
-  const [arriving, setArriving] = useState(false);
-  const [amount, setAmount] = useState('');
-  /** Importo appena confermato, per proporre come dividerlo. */
-  const [toSplit, setToSplit] = useState<number | null>(null);
 
   const today = toLocalIsoDate(new Date());
   const expected = state.settings.stipendioAtteso;
   const budget = expected && computeDailyBudget(state, timeline, expected, today);
   const latest = timeline.orderedMonths.at(-1);
   const saldo = latest?.saldoFinale ?? state.settings.saldoInizialePrimoMese;
-  const bustaPaga = parseAmount(amount);
-
-  const confirmArrival = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!expected || !(bustaPaga > 0)) return;
-    updateMonthIncome(expected.monthKey, { bustaPaga });
-    updateSettings({
-      stipendioAtteso: salaryAfter(
-        expected,
-        today,
-        state.settings.giornoStipendio ?? DEFAULT_PAYDAY,
-      ),
-    });
-    tapFeedback();
-    setArriving(false);
-    setToSplit(bustaPaga);
-  };
 
   const debiti = budget ? budget.debiti : timeline.unpaidDebtsTotal;
   const parte = budget ? budget.risparmi : totalSetAside(state.goals);
@@ -137,18 +114,11 @@ export const HomeToday: React.FC = () => {
 
         <div className="mt-1 flex flex-wrap items-center">
           {expected && budget ? (
-            <button
-              type="button"
-              onClick={() => {
-                setAmount(
-                  budget.bustaNonArrivata ? formatAmountInput(budget.bustaNonArrivata) : '',
-                );
-                setArriving(true);
-              }}
-              className="btn-2"
-            >
-              È arrivato lo stipendio
-            </button>
+            <SalaryArrival
+              expected={expected}
+              written={budget.bustaNonArrivata}
+              label="È arrivato lo stipendio"
+            />
           ) : (
             <button type="button" onClick={() => setEditing(true)} className="btn-2">
               Scopri quanto puoi spendere al giorno
@@ -171,43 +141,6 @@ export const HomeToday: React.FC = () => {
             setEditing(false);
           }}
         />
-      </ModalDialog>
-
-      <ModalDialog
-        open={arriving}
-        onClose={() => setArriving(false)}
-        title="Stipendio arrivato"
-        subtitle={
-          expected && `Viene salvato come busta paga di ${formatMonthLabel(expected.monthKey)}.`
-        }
-      >
-        <form onSubmit={confirmArrival} className="space-y-6">
-          <label className="block">
-            <span className="hint">Importo ricevuto (€)</span>
-            <input
-              type="text"
-              inputMode="decimal"
-              autoFocus
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="field field-big block w-full"
-            />
-          </label>
-          <button type="submit" disabled={!(bustaPaga > 0)} className="btn w-full">
-            Conferma
-          </button>
-        </form>
-      </ModalDialog>
-
-      <ModalDialog
-        open={toSplit !== null}
-        onClose={() => setToSplit(null)}
-        title="Come lo dividi?"
-        subtitle={`Stipendio salvato: ${formatCurrency(toSplit ?? 0)}. Questa è solo una proposta.`}
-      >
-        {toSplit !== null && expected && (
-          <SalarySplitForm busta={toSplit} next={expected} onClose={() => setToSplit(null)} />
-        )}
       </ModalDialog>
     </>
   );
