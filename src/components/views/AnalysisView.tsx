@@ -13,6 +13,7 @@ import type { ExpenseFilter } from '../../utils/expenseFilter';
 import { ExpenseListDialog } from '../ExpenseListDialog';
 import type { QuickAddEditTarget } from '../QuickAddModal';
 import { CategoryTrends } from '../CategoryTrends';
+import { CarCosts } from '../CarCosts';
 import { SpendHabits } from '../SpendHabits';
 import { SpendTypesChart } from '../SpendTypesChart';
 import { YearReviewCard } from '../YearReviewCard';
@@ -223,6 +224,8 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ reviewYear = null, o
           </dl>
         </div>
       </section>
+
+      <CarCosts onShowExpenses={setShownExpenses} />
 
       <SpendHabits months={yearMonths} year={selectedYear} />
 

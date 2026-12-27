@@ -27,6 +27,15 @@ const isSavings = (value: unknown): boolean =>
     (m) => isDate(m.data) && typeof m.importo === 'number'
   );
 
+const isTextList = (value: unknown): boolean =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+const isCarSettings = (value: unknown): boolean =>
+  isRecord(value) &&
+  isTextList(value.categorie) &&
+  isTextList(value.parole) &&
+  (value.kmAlMese === undefined || typeof value.kmAlMese === 'number');
+
 /** Legge un backup JSON; un file incompleto viene rifiutato prima di toccare i dati attuali. */
 export function parseJsonBackup(jsonText: string): FinanceState {
   let parsed: unknown;
@@ -43,6 +52,7 @@ export function parseJsonBackup(jsonText: string): FinanceState {
     typeof parsed.settings.tassoAnnuoPercent === 'number' &&
     (parsed.settings.risparmioPercent === undefined ||
       typeof parsed.settings.risparmioPercent === 'number') &&
+    (parsed.settings.auto === undefined || isCarSettings(parsed.settings.auto)) &&
     (parsed.settings.ripartenza === undefined || isBalanceRestart(parsed.settings.ripartenza)) &&
     [parsed.categories, parsed.keywordRules, parsed.recurring, parsed.debts].every(isListOfItems) &&
     (parsed.goals === undefined ||
@@ -147,6 +157,7 @@ export function mergeExcelImport(current: FinanceState, imported: FinanceState):
       risparmioPercent: current.settings.risparmioPercent,
       ripartenza: current.settings.ripartenza,
       promemoriaGiorni: current.settings.promemoriaGiorni,
+      auto: current.settings.auto,
       saldoInizialePrimoMese: keepsFirstMonth
         ? current.settings.saldoInizialePrimoMese
         : imported.settings.saldoInizialePrimoMese,

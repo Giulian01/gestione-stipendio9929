@@ -10,15 +10,13 @@ import {
 } from '../../utils/financeEngine';
 import { formatAmountInput, parseAmount } from '../../utils/amount';
 import { formatCurrency, formatDateFull, formatMonthLabel, MONTH_NAMES_IT } from '../../utils/formatters';
-import { FREQUENZE, monthlyEquivalent } from '../../utils/recurrence';
+import { monthlyEquivalent } from '../../utils/recurrence';
 import { residualDebt } from '../../utils/debts';
 import { GoalsSection } from '../GoalsSection';
-import { DeadlinesPanel } from '../DeadlinesPanel';
+import { FixedExpensesList } from '../FixedExpensesList';
 import { DebtProgress } from '../DebtProgress';
 import { PayDebtModal } from '../PayDebtModal';
 import { RecurringModal } from '../RecurringModal';
-import { SubscriptionsSection } from '../SubscriptionsSection';
-import { BrandIcon } from '../ui/BrandIcon';
 import { Hint } from '../ui/Hint';
 import { RollingAmount } from '../ui/RollingAmount';
 import { ModalDialog } from '../ui/ModalDialog';
@@ -28,7 +26,6 @@ export const RecurringDebtsView: React.FC = () => {
   const {
     state,
     timeline,
-    deleteRecurring,
     generateRecurringInMonth,
     addDebt,
     updateDebt,
@@ -200,41 +197,8 @@ export const RecurringDebtsView: React.FC = () => {
           </p>
         )}
 
-        <DeadlinesPanel onOpen={setRecTarget} />
-
-        <h2 className="mt-8 text-lg font-medium">Tutte</h2>
-        <div className="mt-1 grid gap-x-16 lg:grid-cols-2">
-          {state.recurring.map((rec) => (
-            <div key={rec.id} className="min-w-0 border-t border-[var(--line)]">
-              <SwipeRow onEdit={() => setRecTarget(rec)} onDelete={() => deleteRecurring(rec.id)}>
-                <button
-                  type="button"
-                  onClick={() => setRecTarget(rec)}
-                  className={`flex w-full items-center gap-3 py-2.5 text-left ${
-                    rec.attiva ? '' : 'opacity-60'
-                  }`}
-                >
-                  <BrandIcon name={rec.descrizione} logo={rec.logo} category={rec.categoria} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[1.0625rem] font-medium">{rec.descrizione}</span>
-                    <span className="hint block">
-                      {rec.attiva ? '' : 'In pausa, '}
-                      {FREQUENZE[rec.frequenza ?? 'mensile'].label.toLowerCase()}, il{' '}
-                      {rec.giornoTipico}
-                      {rec.meseFine && `, fino a ${formatMonthLabel(rec.meseFine).toLowerCase()}`}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-[1.0625rem] font-semibold tabular-nums">
-                    {formatCurrency(rec.importo)}
-                  </span>
-                </button>
-              </SwipeRow>
-            </div>
-          ))}
-        </div>
+        <FixedExpensesList onOpen={setRecTarget} />
       </section>
-
-      <SubscriptionsSection onOpen={setRecTarget} />
 
       <section className="sec">
         <div className="flex items-baseline justify-between gap-3">
