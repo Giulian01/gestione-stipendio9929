@@ -43,6 +43,9 @@ import type { QuickAddEditTarget } from '../QuickAddModal';
 const ARROW_CLASS =
   'inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--well)] hover:bg-[var(--track)]';
 
+/** Giorni di spesa in vista sul telefono prima di chiedere gli altri. */
+const SHOWN_DAYS = 5;
+
 interface MonthViewProps {
   selectedMonthKey: string;
   onSelectMonthKey: (key: string) => void;
@@ -80,6 +83,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
   /** Giorno toccato nel calendario; null = tutto il mese. */
   const [day, setDay] = useState<number | null>(null);
 
+  /** Mese di cui si è chiesto l'elenco intero: cambiando mese torna corto. */
+  const [fullListKey, setFullListKey] = useState<string | null>(null);
   const [storyOpen, setStoryOpen] = useState(false);
 
   const [extraModalOpen, setExtraModalOpen] = useState(false);
@@ -199,6 +204,12 @@ export const MonthView: React.FC<MonthViewProps> = ({
     return [...groups].sort(([a], [b]) => b.localeCompare(a));
   }, [filteredRows]);
   const today = toLocalIsoDate(new Date());
+  // Chi cerca o filtra vuole vedere tutto quello che ha trovato
+  const wholeList =
+    fullListKey === selectedMonthKey || query !== '' || activeFilters > 0 || day !== null;
+  const shownGroups = wholeList ? dayGroups : dayGroups.slice(0, SHOWN_DAYS);
+  const hiddenCount =
+    filteredRows.length - shownGroups.reduce((sum, [, rows]) => sum + rows.length, 0);
 
   const story = useMemo(
     () => buildMonthStory(state, timeline, selectedMonthKey, today),
@@ -713,7 +724,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
               <Hint id="scorri">
                 Scorri una spesa a destra per modificarla, a sinistra per eliminarla.
               </Hint>
-              {dayGroups.map(([day, rows]) => (
+              {shownGroups.map(([day, rows]) => (
                 <section key={day || 'senza-data'}>
                   <h2 className="hint flex justify-between border-b border-[var(--line)] pb-1.5">
                     <span className="first-letter:uppercase">
@@ -734,6 +745,15 @@ export const MonthView: React.FC<MonthViewProps> = ({
                   ))}
                 </section>
               ))}
+              {hiddenCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setFullListKey(selectedMonthKey)}
+                  className="btn-2 w-full"
+                >
+                  {hiddenCount === 1 ? 'Mostra l’altra spesa' : `Mostra le altre ${hiddenCount} spese`}
+                </button>
+              )}
             </div>
           </>
         )}
