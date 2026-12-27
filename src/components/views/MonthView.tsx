@@ -223,6 +223,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
   const previousMonth = timeline.orderedMonths.filter((m) => m.monthKey < selectedMonthKey).at(-1);
   const saldoIniziale =
     computed?.saldoIniziale ?? previousMonth?.saldoFinale ?? state.settings.saldoInizialePrimoMese;
+  const altreEntrate = monthData.altreEntrate.filter((inc) => !inc.risparmio);
+  const versoRisparmi = computed?.versoRisparmi ?? 0;
   const entrate = computed?.entrateTotali ?? monthData.bustaPaga + monthData.paghetta;
   const usciteNette = computed?.usciteNette ?? 0;
   const saldoFinale = computed?.saldoFinale ?? saldoIniziale + entrate - usciteNette;
@@ -413,9 +415,9 @@ export const MonthView: React.FC<MonthViewProps> = ({
                     />
                   </label>
                 </div>
-                {monthData.altreEntrate.length > 0 && (
+                {altreEntrate.length > 0 && (
                   <ul className="mt-3 tabular-nums">
-                    {monthData.altreEntrate.map((inc) => (
+                    {altreEntrate.map((inc) => (
                       <li key={inc.id} className="flex items-center justify-between gap-3">
                         <button
                           type="button"
@@ -463,6 +465,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                       ['Spese ordinarie', 0 - (computed?.usciteOrdinarie ?? 0)],
                       ['Imprevisti', 0 - (computed?.usciteImprevisti ?? 0)],
                       ['Spese fisse', 0 - (computed?.usciteRicorrenti ?? 0)],
+                      [versoRisparmi > 0 ? 'Passati ai risparmi' : 'Ripresi dai risparmi', 0 - versoRisparmi],
                     ] as const
                   ).map(
                     ([label, value]) =>

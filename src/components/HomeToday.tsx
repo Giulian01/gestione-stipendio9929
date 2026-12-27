@@ -21,7 +21,7 @@ import { ModalDialog } from './ui/ModalDialog';
 const PARTS: Record<string, { label: string; color: string; Icon: LucideIcon }> = {
   spendere: { label: 'Da spendere', color: '#34d399', Icon: Wallet },
   fisse: { label: 'Spese fisse in arrivo', color: '#fbbf24', Icon: CalendarClock },
-  parte: { label: 'Messi da parte', color: '#38bdf8', Icon: PiggyBank },
+  parte: { label: 'Per gli obiettivi', color: '#38bdf8', Icon: PiggyBank },
   debiti: { label: 'Debiti da pagare', color: '#fb7185', Icon: HandCoins },
 };
 

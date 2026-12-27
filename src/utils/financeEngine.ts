@@ -10,6 +10,7 @@ import type {
 import { residualDebt } from './debts';
 import { netAfterRestart, restartMonthKey, salaryAfterRestart } from './balanceRestart';
 import { normalizeKey } from './normalizer';
+import { savingsAt } from './savings';
 import { isDueInMonth } from './recurrence';
 
 export function makeMonthKey(year: number, month: number): string {
@@ -107,7 +108,10 @@ export function computeUnpaidDebtsTotal(debts: DebtItem[]): number {
   return debts.reduce((sum, d) => sum + residualDebt(d), 0);
 }
 
-export function computeTimeline(state: FinanceState): {
+export function computeTimeline(
+  state: FinanceState,
+  today = toLocalIsoDate(new Date())
+): {
   orderedMonths: ComputedMonth[];
   byKey: Record<string, ComputedMonth>;
   unpaidDebtsTotal: number;
@@ -138,7 +142,12 @@ export function computeTimeline(state: FinanceState): {
 
   for (const key of sortedKeys) {
     const m = months[key];
-    const entrateAltre = m.altreEntrate.reduce((acc, item) => acc + item.importo, 0);
+    let entrateAltre = 0;
+    let versoRisparmi = 0;
+    for (const item of m.altreEntrate) {
+      if (item.risparmio) versoRisparmi -= item.importo;
+      else entrateAltre += item.importo;
+    }
     const entrateTotali = m.bustaPaga + m.paghetta + entrateAltre;
     const saldoIniziale = runningSaldo;
 
@@ -164,7 +173,7 @@ export function computeTimeline(state: FinanceState): {
     }
 
     // Lo storico resta com'era; dal mese della ripartenza il saldo parte da quello inserito
-    let saldoFinale = saldoIniziale + entrateTotali - usciteNette;
+    let saldoFinale = saldoIniziale + entrateTotali - usciteNette - versoRisparmi;
     let rettifica = 0;
     if (restart && restartKey) {
       const net = netAfterRestart(restart, m);
@@ -182,7 +191,9 @@ export function computeTimeline(state: FinanceState): {
 
     const rendimentoTeoricoMensile = investimentiMese * (tassoAnnuo / 12);
     const rendimentoTeoricoSuMontante = runningInvested * (tassoAnnuo / 12);
-    const patrimonioTotale = saldoFinale + runningInvested;
+    const monthEnd = `${key}-${new Date(m.year, m.month, 0).getDate()}`;
+    const risparmi = savingsAt(state.savings, monthEnd < today ? monthEnd : today).saldo;
+    const patrimonioTotale = saldoFinale + runningInvested + risparmi;
     const liquiditaRealeNetta = saldoFinale - unpaidDebtsTotal;
 
     const computed: ComputedMonth = {
@@ -203,6 +214,8 @@ export function computeTimeline(state: FinanceState): {
       usciteRicorrenti,
       investimentiMese,
       investimentiCumulati: runningInvested,
+      versoRisparmi,
+      risparmi,
       rendimentoTeoricoMensile,
       rendimentoTeoricoSuMontante,
       saldoFinale,
@@ -354,12 +367,12 @@ export function exportMovementsToCsv(state: FinanceState, yearFilter?: number): 
     for (const inc of m.altreEntrate) {
       rows.push([
         key,
-        'ENTRATA',
+        inc.risparmio ? 'RISPARMI' : 'ENTRATA',
         inc.data ?? 's/d',
         inc.descrizione,
         inc.importo.toFixed(2),
-        'EXTRA',
-        'Altre entrate',
+        inc.risparmio ? 'SPOSTAMENTO' : 'EXTRA',
+        inc.risparmio ? 'Risparmi' : 'Altre entrate',
         'NO',
       ]);
     }
