@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { useColorScheme } from '../hooks/useColorScheme';
-import { formatCurrency } from '../utils/formatters';
 
 export type AppTab = 'dashboard' | 'month' | 'analysis' | 'recurring' | 'settings';
 
@@ -50,8 +49,6 @@ export const Layout: React.FC<LayoutProps> = ({
   children,
 }) => {
   const {
-    state,
-    timeline,
     pendingKeywordSuggestion,
     acceptKeywordSuggestion,
     dismissKeywordSuggestion,
@@ -100,12 +97,6 @@ export const Layout: React.FC<LayoutProps> = ({
     setInstallPrompt(null);
   };
 
-  const latestMonth = timeline.orderedMonths[timeline.orderedMonths.length - 1];
-  const currentSaldo = latestMonth ? latestMonth.saldoFinale : state.settings.saldoInizialePrimoMese;
-  const displayLiquidity = state.settings.mostraLiquiditaNetta
-    ? currentSaldo - timeline.unpaidDebtsTotal
-    : currentSaldo;
-
   const handleDrive = () => {
     if (driveSync.connected && driveSync.status !== 'conflict') void driveSync.pushNow();
     else if (driveSync.status === 'paused') void driveSync.connect();
@@ -141,8 +132,6 @@ export const Layout: React.FC<LayoutProps> = ({
             </button>
           ))}
         </nav>
-        <p className="hint px-3">{state.settings.mostraLiquiditaNetta ? 'Saldo senza i debiti' : 'Saldo'}</p>
-        <p className="mb-4 px-3 text-xl font-bold tabular-nums">{formatCurrency(displayLiquidity)}</p>
         <button type="button" onClick={onOpenQuickAdd} className="btn w-full">
           <Plus className="h-5 w-5" aria-hidden="true" />
           Nuova spesa
