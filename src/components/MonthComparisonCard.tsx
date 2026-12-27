@@ -7,6 +7,7 @@ import {
   formatCurrency,
   formatDateShort,
   formatMonthLabel,
+  MONTH_NAMES_IT,
   MONTH_SHORT_IT,
 } from '../utils/formatters';
 import {
@@ -33,7 +34,7 @@ const METRICS: { id: MonthMetric; label: string; upIsGood: boolean }[] = [
   { id: 'investimenti', label: 'Investimenti', upIsGood: true },
 ];
 
-const TOP_EXPENSES = 5;
+const TOP_EXPENSES = 3;
 
 export const MonthComparisonCard: React.FC<{
   onShowExpenses: (filter: ExpenseFilter) => void;
@@ -113,15 +114,18 @@ export const MonthComparisonCard: React.FC<{
     (a, b) => (b.differenza < a.differenza ? b : a),
     categories[0],
   );
+  const rise = biggestRise?.differenza >= 0.005;
+  const drop = biggestDrop?.differenza <= -0.005;
+  const monthName = MONTH_NAMES_IT[selected.month - 1];
   const categoryScale = Math.max(1, ...categories.flatMap((c) => [c.importo, c.riferimento]));
 
   return (
     <section aria-labelledby="month-comparison-title" className="sec">
-      <h2 id="month-comparison-title" className="ttl">
+      <h2 id="month-comparison-title" className="sr-only">
         Analisi del mese
       </h2>
 
-      <div className="mt-2 flex items-center justify-between">
+      <div className="flex items-center justify-between">
         <select
           aria-label="Mese da analizzare"
           value={monthKey}
@@ -156,7 +160,7 @@ export const MonthComparisonCard: React.FC<{
         </div>
       </div>
       <div>
-        <div className="flex flex-wrap items-center gap-x-3 text-slate-500 dark:text-slate-400">
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 text-slate-500 dark:text-slate-400">
           <label htmlFor="comparison-target">a confronto con</label>
           <select
             id="comparison-target"
@@ -180,42 +184,33 @@ export const MonthComparisonCard: React.FC<{
         </div>
       </div>
 
-      <div className="mt-3 space-y-1 text-sm">
-        {isOpen && (
-          <p className="text-xs text-amber-700 dark:text-amber-300">
-            {formatMonthLabel(monthKey)} non è ancora finito: i totali possono cambiare.
-          </p>
-        )}
-        {rank && (
-          <p>
-            {rank.position === 1
-              ? `È il mese con più uscite su ${rank.total}.`
-              : rank.position === rank.total
-                ? `È il mese con meno uscite su ${rank.total}.`
-                : `È il ${rank.position}° mese con più uscite su ${rank.total}.`}
-          </p>
-        )}
-        {reference ? (
+      <p className="mt-4 text-lg leading-snug">
+        {isOpen
+          ? `${monthName} non è ancora finito. `
+          : rank &&
+            `${
+              rank.position === 1
+                ? `Su ${rank.total} mesi è il più caro`
+                : rank.position === rank.total
+                  ? `Su ${rank.total} mesi è il più leggero`
+                  : `Su ${rank.total} mesi è il ${rank.position}° più caro`
+            }. `}
+        {!reference && 'Non c’è ancora un altro mese con cui confrontarlo.'}
+        {reference && rise && (
           <>
-            {biggestRise?.differenza >= 0.005 && (
-              <p>
-                L’aumento più grande è in <strong>{biggestRise.categoria}</strong>:{' '}
-                {formatCurrency(biggestRise.differenza)} in più.
-              </p>
-            )}
-            {biggestDrop?.differenza <= -0.005 && (
-              <p>
-                Il calo più grande è in <strong>{biggestDrop.categoria}</strong>:{' '}
-                {formatCurrency(-biggestDrop.differenza)} in meno.
-              </p>
-            )}
+            Hai speso {formatCurrency(biggestRise.differenza)} in più per{' '}
+            <strong>{biggestRise.categoria}</strong>
+            {drop ? ' e ' : '.'}
           </>
-        ) : (
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Non c’è ancora un altro mese con cui fare questo confronto.
-          </p>
         )}
-      </div>
+        {reference && drop && (
+          <>
+            {rise ? '' : 'Hai speso '}
+            {formatCurrency(-biggestDrop.differenza)} in meno per{' '}
+            <strong>{biggestDrop.categoria}</strong>.
+          </>
+        )}
+      </p>
 
       <div
         className="mt-5 grid grid-cols-2 gap-2 lg:grid-cols-4"
@@ -332,10 +327,7 @@ export const MonthComparisonCard: React.FC<{
                       </span>
                     )}
                   </span>
-                  <ChevronRight
-                    className="h-5 w-5 shrink-0 text-[var(--dim)]"
-                    aria-hidden="true"
-                  />
+                  <ChevronRight className="h-5 w-5 shrink-0 text-[var(--dim)]" aria-hidden="true" />
                 </button>
               </li>
             ))}
@@ -348,7 +340,7 @@ export const MonthComparisonCard: React.FC<{
         </div>
 
         <div className="lg:col-span-5">
-          <h3 className="text-lg font-medium">Spese più grandi del mese</h3>
+          <h3 className="text-lg font-medium">Le tre spese più grosse</h3>
           {topExpenses.length === 0 ? (
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
               Nessuna uscita registrata.

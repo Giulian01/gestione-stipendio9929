@@ -126,29 +126,29 @@ export const HomeToday: React.FC = () => {
           )}
 
           <div className="mt-3 flex flex-wrap items-center">
+            {expected && budget && (
+              <button type="button" onClick={() => setEditing(true)} className="btn-2">
+                Sposta la data dello stipendio
+              </button>
+            )}
             <BalanceRestart />
           </div>
         </details>
 
         <div className="mt-1 flex flex-wrap items-center">
           {expected && budget ? (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  setAmount(
-                    budget.bustaNonArrivata ? formatAmountInput(budget.bustaNonArrivata) : '',
-                  );
-                  setArriving(true);
-                }}
-                className="btn-2"
-              >
-                È arrivato lo stipendio
-              </button>
-              <button type="button" onClick={() => setEditing(true)} className="btn-2">
-                Sposta la data
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => {
+                setAmount(
+                  budget.bustaNonArrivata ? formatAmountInput(budget.bustaNonArrivata) : '',
+                );
+                setArriving(true);
+              }}
+              className="btn-2"
+            >
+              È arrivato lo stipendio
+            </button>
           ) : (
             <button type="button" onClick={() => setEditing(true)} className="btn-2">
               Scopri quanto puoi spendere al giorno

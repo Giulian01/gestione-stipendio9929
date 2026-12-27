@@ -27,7 +27,7 @@ import {
 import { toLocalIsoDate } from '../utils/financeEngine';
 import { formatCurrency } from '../utils/formatters';
 
-const ICONS: Record<CuriositaIcon, LucideIcon> = {
+export const CURIOSITA_ICONS: Record<CuriositaIcon, LucideIcon> = {
   cavallo: ChessKnight,
   gallina: Bird,
   uovo: Egg,
@@ -89,7 +89,7 @@ export const CuriositaCard: React.FC<{ posto: Posto; monthKeys: string[] }> = ({
   const scelta = memoria.chiuse[posto] ? null : scegliCuriosita(pool, today, posto, saltate);
 
   if (!scelta) return null;
-  const Icon = ICONS[scelta.icon];
+  const Icon = CURIOSITA_ICONS[scelta.icon];
 
   return (
     <aside

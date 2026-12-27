@@ -5,7 +5,7 @@ import { formatDayShort } from '../utils/formatters';
 import type { QuickAddEditTarget } from './QuickAddModal';
 import { ExpenseRow } from './ui/ExpenseRow';
 
-const SHOWN = 5;
+const SHOWN = 3;
 
 export const RecentExpenses: React.FC<{
   onEditExpense: (target: QuickAddEditTarget) => void;
