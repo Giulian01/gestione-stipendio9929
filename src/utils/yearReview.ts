@@ -26,6 +26,8 @@ export interface YearReview {
   balanceStart: number;
   balanceEnd: number;
   rettifica: number;
+  /** Passati dal conto ai risparmi: non sono una spesa. */
+  versoRisparmi: number;
   /** Mesi chiusi in cui è rimasto di più e di meno, prima di investire. */
   bestKey: string | null;
   worstKey: string | null;
@@ -163,6 +165,7 @@ export function buildYearReview(
     balanceStart: months[0].saldoIniziale,
     balanceEnd: months[months.length - 1].saldoFinale,
     rettifica: sum(months.map((m) => m.rettifica)),
+    versoRisparmi: sum(months.map((m) => m.versoRisparmi)),
     bestKey: ranked.length > 1 ? ranked[0].monthKey : null,
     worstKey: ranked.length > 1 ? ranked[ranked.length - 1].monthKey : null,
     biggestExpense: biggest,

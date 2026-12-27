@@ -139,6 +139,11 @@ export const YearReviewCard: React.FC<YearReviewCardProps> = ({
                 {formatCurrency(review.rettifica)}
               </Fact>
             )}
+            {Math.abs(review.versoRisparmi) >= 0.005 && (
+              <Fact label={review.versoRisparmi > 0 ? 'passati ai risparmi, non spesi' : 'ripresi dai risparmi'}>
+                {formatCurrency(Math.abs(review.versoRisparmi))}
+              </Fact>
+            )}
             {bestKey && worstKey && (
               <>
                 <Fact label={`Mese migliore: ${formatMonthLabel(bestKey)}`}>

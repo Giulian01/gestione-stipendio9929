@@ -195,6 +195,18 @@ export function mergeStates(
         )
       : (local.goals ?? remote.goals);
   if (goals) state.goals = goals;
+  const savings =
+    local.savings && remote.savings
+      ? {
+          tassi: m.list(base?.savings?.tassi, local.savings.tassi, remote.savings.tassi),
+          movimenti: m.list(
+            base?.savings?.movimenti,
+            local.savings.movimenti,
+            remote.savings.movimenti
+          ),
+        }
+      : (local.savings ?? remote.savings);
+  if (savings) state.savings = savings;
   return { state, conflicts: m.conflicts };
 }
 
@@ -215,7 +227,8 @@ export function hasNoFinancialData(state: FinanceState): boolean {
     Object.keys(withoutGenerated(state).months).length === 0 &&
     state.recurring.length === 0 &&
     state.debts.length === 0 &&
-    !state.goals?.length
+    !state.goals?.length &&
+    !state.savings?.movimenti.length
   );
 }
 

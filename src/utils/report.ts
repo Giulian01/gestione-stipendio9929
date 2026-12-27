@@ -38,6 +38,8 @@ export function buildReport(
   // Differenza introdotta quando si riparte da un saldo scelto: senza, i totali non tornerebbero
   const rettifica = sum((m) => m.rettifica);
 
+  const versoRisparmi = sum((m) => m.versoRisparmi);
+
   const totals = new Map<string, number>();
   for (const m of months) {
     for (const [name, value] of Object.entries(m.byCategory)) {
@@ -85,7 +87,7 @@ export function buildReport(
     const entrate = [
       ...(data.bustaPaga ? [['', 'Busta paga', formatCurrency(data.bustaPaga)]] : []),
       ...(data.paghetta ? [['', 'Paghetta', formatCurrency(data.paghetta)]] : []),
-      ...data.altreEntrate.map((i) => [
+      ...data.altreEntrate.filter((i) => !i.risparmio).map((i) => [
         i.data ? formatDateFull(i.data) : '',
         i.descrizione,
         formatCurrency(i.importo),
@@ -128,8 +130,12 @@ export function buildReport(
       ...(Math.abs(rettifica) >= 0.005
         ? [['Saldo reimpostato', formatCurrency(rettifica)] as [string, string]]
         : []),
+      ...(Math.abs(versoRisparmi) >= 0.005
+        ? [['Passati ai risparmi', formatCurrency(versoRisparmi)] as [string, string]]
+        : []),
       ['Saldo finale', formatCurrency(last.saldoFinale)],
       ['Investimenti cumulati', formatCurrency(last.investimentiCumulati)],
+      ...(last.risparmi ? [['Risparmi', formatCurrency(last.risparmi)] as [string, string]] : []),
       ['Patrimonio totale', formatCurrency(last.patrimonioTotale)],
     ],
     tables,

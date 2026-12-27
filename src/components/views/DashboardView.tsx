@@ -10,6 +10,7 @@ import { MonthSpend } from '../MonthSpend';
 import type { QuickAddEditTarget } from '../QuickAddModal';
 import { RecentExpenses } from '../RecentExpenses';
 import { RemindersCard } from '../RemindersCard';
+import { SavingsSection } from '../SavingsSection';
 import { YearSummary } from '../YearSummary';
 
 interface DashboardViewProps {
@@ -30,6 +31,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <ForcedDarkHelp />
         <MonthSpend monthKey={monthKey} onEditExpense={onEditExpense} />
         <HomeToday />
+        <SavingsSection />
         <CategoryCard monthKey={monthKey} onlyBudgets />
       </div>
       <div>

@@ -73,6 +73,8 @@ export interface ExtraIncome {
   data: string | null;
   descrizione: string;
   importo: number;
+  /** Denaro spostato tra conto e risparmi (negativo se versato): cambia il saldo, ma non è un'entrata. */
+  risparmio?: true;
 }
 
 export interface MonthData {
@@ -143,6 +145,21 @@ export interface GoalItem {
   versamenti: GoalDeposit[];
 }
 
+export interface SavingsRate {
+  id: string;
+  /** Primo giorno in cui vale, YYYY-MM-DD. */
+  dal: string;
+  /** Tasso annuo lordo. */
+  percent: number;
+}
+
+/** Conto di risparmio con interessi, separato dal conto di tutti i giorni. */
+export interface SavingsState {
+  tassi: SavingsRate[];
+  /** Versamenti; negativi se il denaro è stato ripreso. */
+  movimenti: GoalDeposit[];
+}
+
 export interface FinanceState {
   version: number;
   settings: AppSettings;
@@ -153,6 +170,8 @@ export interface FinanceState {
   debts: DebtItem[];
   /** Assente finché non si crea il primo obiettivo. */
   goals?: GoalItem[];
+  /** Assente finché non si versano i primi risparmi. */
+  savings?: SavingsState;
 }
 
 export interface ComputedMonth {
@@ -175,6 +194,10 @@ export interface ComputedMonth {
   usciteRicorrenti: number;
   investimentiMese: number;
   investimentiCumulati: number;
+  /** Passati dal conto ai risparmi in questo mese; negativo se ripresi. */
+  versoRisparmi: number;
+  /** Conto di risparmio a fine mese, o a oggi, con gli interessi netti. */
+  risparmi: number;
   rendimentoTeoricoMensile: number;
   rendimentoTeoricoSuMontante: number;
   saldoFinale: number;

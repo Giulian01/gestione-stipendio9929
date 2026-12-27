@@ -13,6 +13,20 @@ const isBalanceRestart = (value: unknown): boolean =>
   [value.saldo, value.bustaCompresa, value.paghettaCompresa].every((n) => typeof n === 'number') &&
   Array.isArray(value.movimentiCompresi);
 
+const isDate = (value: unknown): boolean =>
+  /^\d{4}-\d{2}-\d{2}$/.test(String(value)) && !Number.isNaN(Date.parse(String(value)));
+
+const isSavings = (value: unknown): boolean =>
+  isRecord(value) &&
+  isListOfItems(value.tassi) &&
+  isListOfItems(value.movimenti) &&
+  (value.tassi as Record<string, unknown>[]).every(
+    (t) => isDate(t.dal) && typeof t.percent === 'number'
+  ) &&
+  (value.movimenti as Record<string, unknown>[]).every(
+    (m) => isDate(m.data) && typeof m.importo === 'number'
+  );
+
 /** Legge un backup JSON; un file incompleto viene rifiutato prima di toccare i dati attuali. */
 export function parseJsonBackup(jsonText: string): FinanceState {
   let parsed: unknown;
@@ -36,6 +50,7 @@ export function parseJsonBackup(jsonText: string): FinanceState {
         (parsed.goals as Record<string, unknown>[]).every(
           (g) => typeof g.obiettivo === 'number' && isListOfItems(g.versamenti)
         ))) &&
+    (parsed.savings === undefined || isSavings(parsed.savings)) &&
     isRecord(parsed.months) &&
     Object.entries(parsed.months).every(
       ([key, month]) =>
@@ -108,6 +123,13 @@ export function mergeExcelImport(current: FinanceState, imported: FinanceState):
     };
   }
 
+  // L'Excel non conosce gli spostamenti verso i risparmi: senza, il saldo del conto tornerebbe a salire
+  for (const key of importedKeys) {
+    const transfers = current.months[key]?.altreEntrate.filter((i) => i.risparmio) ?? [];
+    if (transfers.length === 0) continue;
+    months[key] = { ...months[key], altreEntrate: [...months[key].altreEntrate, ...transfers] };
+  }
+
   // Il saldo iniziale appartiene al primo mese: se quello attuale resta, resta anche il suo saldo.
   const keepsFirstMonth =
     importedKeys.length === 0 || keptKeys.some((key) => key < importedKeys[0]);
@@ -158,6 +180,7 @@ export function mergeExcelImport(current: FinanceState, imported: FinanceState):
       ...debts.unmatched,
     ],
     ...(current.goals && { goals: current.goals }),
+    ...(current.savings && { savings: current.savings }),
   };
 }
 

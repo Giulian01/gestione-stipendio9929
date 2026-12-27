@@ -37,6 +37,7 @@ export const YearSummary: React.FC<YearSummaryProps> = ({ onNavigateTab, onOpenY
   const last = scope.at(-1) ?? timeline.orderedMonths.filter((m) => m.year < year).at(-1);
   const saldo = last?.saldoFinale ?? state.settings.saldoInizialePrimoMese;
   const investiti = last?.investimentiCumulati ?? 0;
+  const risparmi = last?.risparmi ?? 0;
   const debiti = timeline.unpaidDebtsTotal;
   const showNet = state.settings.mostraLiquiditaNetta;
   const reviewYear = latestReviewYear(timeline.orderedMonths, getCurrentMonthKey());
@@ -73,7 +74,8 @@ export const YearSummary: React.FC<YearSummaryProps> = ({ onNavigateTab, onOpenY
       computeAnnualCompoundEstimate(investiti, state.settings.tassoAnnuoPercent),
       true,
     ],
-    ['Patrimonio', saldo + investiti],
+    ...(risparmi > 0 ? [['Risparmi', risparmi] as [string, number]] : []),
+    ['Patrimonio', saldo + investiti + risparmi],
     ...(debiti > 0 ? [['Debiti', debiti] as [string, number]] : []),
   ];
 
@@ -188,6 +190,8 @@ export const YearSummary: React.FC<YearSummaryProps> = ({ onNavigateTab, onOpenY
           <p className="hint tabular-nums">
             {formatCurrency(months[wealthIndex].saldoFinale)} sul conto,{' '}
             {formatCurrency(months[wealthIndex].investimentiCumulati)} investiti
+            {months[wealthIndex].risparmi > 0 &&
+              `, ${formatCurrency(months[wealthIndex].risparmi)} nei risparmi`}
           </p>
           <div className="mt-3">
             <TrendLine
