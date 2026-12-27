@@ -31,12 +31,13 @@ import { TipologiaLabel } from '../ui/TipologiaLabel';
 import { ExpenseRow } from '../ui/ExpenseRow';
 import { ModalDialog } from '../ui/ModalDialog';
 import { CategoryCard } from '../CategoryCard';
-import { CuriositaCard } from '../CuriositaCard';
+import { MonthStoryDialog } from '../MonthStoryDialog';
 import { PaydayBalance } from '../PaydayBalance';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { MonthCalendar } from '../ui/MonthCalendar';
 import { Hint } from '../ui/Hint';
 import { RollingAmount } from '../ui/RollingAmount';
+import { buildMonthStory } from '../../utils/monthStory';
 import type { QuickAddEditTarget } from '../QuickAddModal';
 
 const ARROW_CLASS =
@@ -78,6 +79,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
   const [onlyRefunds, setOnlyRefunds] = useState(false);
   /** Giorno toccato nel calendario; null = tutto il mese. */
   const [day, setDay] = useState<number | null>(null);
+
+  const [storyOpen, setStoryOpen] = useState(false);
 
   const [extraModalOpen, setExtraModalOpen] = useState(false);
   const [editingExtra, setEditingExtra] = useState<ExtraIncome | null>(null);
@@ -196,6 +199,11 @@ export const MonthView: React.FC<MonthViewProps> = ({
     return [...groups].sort(([a], [b]) => b.localeCompare(a));
   }, [filteredRows]);
   const today = toLocalIsoDate(new Date());
+
+  const story = useMemo(
+    () => buildMonthStory(state, timeline, selectedMonthKey, today),
+    [state, timeline, selectedMonthKey, today],
+  );
 
   const openExtra = (income: ExtraIncome | null) => {
     setEditingExtra(income);
@@ -378,6 +386,15 @@ export const MonthView: React.FC<MonthViewProps> = ({
             in arrivo. Tocca un giorno per vedere solo le sue.
           </Hint>
 
+          {story && (
+            <button type="button" onClick={() => setStoryOpen(true)} className="btn-2 mt-4 block">
+              Riguarda {MONTH_NAMES_IT[selMonth - 1].toLowerCase()} in un minuto
+            </button>
+          )}
+          {story && storyOpen && (
+            <MonthStoryDialog story={story} onClose={() => setStoryOpen(false)} />
+          )}
+
           {missingRecurring.length > 0 && (
             <button type="button" onClick={handleGenerateRecurring} className="btn-2 mt-3">
               {missingRecurring.length === 1
@@ -494,7 +511,6 @@ export const MonthView: React.FC<MonthViewProps> = ({
         </section>
 
         <div>
-          <CuriositaCard key={selectedMonthKey} posto="mese" monthKeys={[selectedMonthKey]} />
           <CategoryCard key={`c-${selectedMonthKey}`} monthKey={selectedMonthKey} />
         </div>
       </div>

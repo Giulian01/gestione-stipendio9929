@@ -710,15 +710,6 @@ export const SettingsView: React.FC = () => {
                 />
                 Aggiungi da sole le spese fisse quando inizi a usare il mese corrente o uno futuro
               </label>
-              <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium">
-                <input
-                  type="checkbox"
-                  checked={state.settings.mostraLiquiditaNetta}
-                  onChange={(e) => updateSettings({ mostraLiquiditaNetta: e.target.checked })}
-                  className="rounded"
-                />
-                Togli dal saldo i debiti non saldati
-              </label>
             </div>
           </div>
 

@@ -20,6 +20,12 @@ const TITLES: Record<Dialog, string> = {
   tasso: 'Tasso di interesse',
 };
 
+const PERIODS = [
+  ['al giorno', 'giorno'],
+  ['al mese', 'mese'],
+  ['all’anno', 'anno'],
+] as const;
+
 /** Con tre decimali sotto i dieci centesimi: su piccole somme un giorno vale pochi centesimi. */
 const smallCurrency = new Intl.NumberFormat('it-IT', {
   style: 'currency',
@@ -63,37 +69,24 @@ export const SavingsSection: React.FC = () => {
           />
           <p className="hint tabular-nums">
             {interessiNetti > 0
-              ? `Compresi ${formatCurrency(interessiNetti)} di interessi netti già guadagnati`
-              : 'Gli interessi si vedono dal giorno dopo il versamento'}
+              ? `${formatCurrency(interessiNetti)} li hanno fatti gli interessi`
+              : 'Gli interessi partono dal giorno dopo il versamento'}
           </p>
-
-          <h3 className="mt-4 font-semibold">Quanto ti rendono</h3>
-          <dl className="mt-2 grid grid-cols-3 gap-2 tabular-nums">
-            {(
-              [
-                ['Al giorno', 'giorno'],
-                ['Al mese', 'mese'],
-                ['All’anno', 'anno'],
-              ] as const
-            ).map(([label, key]) => (
-              <div key={key} className="rounded-2xl bg-[var(--well)] p-3">
-                <dt className="text-sm text-[var(--dim)]">{label}</dt>
-                <dd className="mt-0.5 text-lg font-bold text-emerald-700 dark:text-emerald-400">
-                  {formatEarning(netto[key])}
+          <dl className="mt-3 flex justify-between gap-3 tabular-nums">
+            {PERIODS.map(([label, key]) => (
+              <div key={key}>
+                <dd className="text-lg font-bold text-emerald-700 dark:text-emerald-400">
+                  +{formatEarning(netto[key])}
                 </dd>
-                <dd className="text-xs text-[var(--dim)]">{formatEarning(lordo[key])} lordi</dd>
+                <dt className="text-sm text-[var(--dim)]">{label}</dt>
               </div>
             ))}
           </dl>
-          <p className="hint mt-2">
-            In verde il netto, tolte le tasse del {SAVINGS_TAX_PERCENT}%. È una stima se cifra e tasso
-            restano questi.
-          </p>
         </>
       ) : (
         <p className="hint mt-1">
-          Segna i soldi che tieni su un conto con interessi: vedrai quanto guadagni al giorno, al mese
-          e all&apos;anno.
+          Segna i soldi che tieni su un conto con interessi: vedrai quanto guadagni al giorno, al
+          mese e all&apos;anno.
         </p>
       )}
 
@@ -110,9 +103,12 @@ export const SavingsSection: React.FC = () => {
 
       {movements.length > 0 && (
         <details className="mt-1">
-          <summary className="link min-h-11 cursor-pointer py-2.5">
-            Movimenti ({movements.length})
-          </summary>
+          <summary className="link min-h-11 cursor-pointer py-2.5">Movimenti e tasse</summary>
+          <p className="hint pb-2 tabular-nums">
+            Le cifre in verde sono già senza le tasse del {SAVINGS_TAX_PERCENT}%. Lordi sarebbero{' '}
+            {formatEarning(lordo.giorno)} al giorno, {formatEarning(lordo.mese)} al mese e{' '}
+            {formatEarning(lordo.anno)} all&apos;anno, finché cifra e tasso restano questi.
+          </p>
           <ul className="rows">
             {[...movements]
               .sort((a, b) => b.data.localeCompare(a.data))
@@ -152,11 +148,11 @@ export const SavingsSection: React.FC = () => {
 
 const validRate = (percent: number) => percent >= 0 && percent <= 100;
 
-const RateField: React.FC<{ value: string; onChange: (value: string) => void; autoFocus?: boolean }> = ({
-  value,
-  onChange,
-  autoFocus,
-}) => (
+const RateField: React.FC<{
+  value: string;
+  onChange: (value: string) => void;
+  autoFocus?: boolean;
+}> = ({ value, onChange, autoFocus }) => (
   <label className="hint block">
     Interesse annuo lordo (%)
     <input
