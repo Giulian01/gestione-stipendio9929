@@ -19,6 +19,16 @@ export interface AppSettings {
   ripartenza?: BalanceRestart;
   /** Quanti giorni prima ricordare le scadenze; assente = 3. */
   promemoriaGiorni?: number;
+  /** Cosa conta per la scheda dell'auto; assente = categorie e parole predefinite. */
+  auto?: CarSettings;
+}
+
+export interface CarSettings {
+  /** Id delle categorie di cui contano tutte le spese. */
+  categorie: string[];
+  /** Parole che, nella descrizione, indicano una spesa dell'auto. */
+  parole: string[];
+  kmAlMese?: number;
 }
 
 export interface BalanceRestart {

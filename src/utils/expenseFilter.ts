@@ -11,6 +11,8 @@ export interface ExpenseFilter {
   /** Stessa descrizione, senza badare a maiuscole e spazi; vuota = spese senza descrizione. */
   descrizione?: string;
   senzaInvestimenti?: boolean;
+  /** Solo queste spese. */
+  ids?: string[];
 }
 
 export interface ExpenseGroup {
@@ -21,7 +23,7 @@ export interface ExpenseGroup {
 
 /** Spese scelte divise per mese di competenza, dalla più recente; in fondo a ogni mese quelle senza data. */
 export function filterExpenses(state: FinanceState, filter: ExpenseFilter): ExpenseGroup[] {
-  const { categoria, tipologia, descrizione, senzaInvestimenti } = filter;
+  const { ids, categoria, tipologia, descrizione, senzaInvestimenti } = filter;
   const rules = state.keywordRules;
   return [...new Set(filter.monthKeys)]
     .sort((a, b) => b.localeCompare(a))
@@ -30,6 +32,7 @@ export function filterExpenses(state: FinanceState, filter: ExpenseFilter): Expe
         .map((expense) => ({ expense, category: getEffectiveCategory(expense, rules) }))
         .filter(
           ({ expense, category }) =>
+            (ids === undefined || ids.includes(expense.id)) &&
             (categoria === undefined || category === categoria) &&
             (tipologia === undefined || expense.tipologia === tipologia) &&
             (descrizione === undefined ||
