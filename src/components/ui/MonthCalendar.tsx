@@ -75,16 +75,7 @@ export const MonthCalendar: React.FC<{
               {day}
             </span>
             <span className="text-right text-[0.8125rem] font-bold tracking-tight lg:text-lg">
-              {amount > 0 ? (
-                short(amount)
-              ) : isPayday ? (
-                <>
-                  <span className="lg:hidden">paga</span>
-                  <span className="hidden text-sm lg:inline">stipendio</span>
-                </>
-              ) : (
-                ''
-              )}
+              {amount > 0 ? short(amount) : isPayday ? <span className="text-[0.8125rem]">paga</span> : ''}
             </span>
           </button>
         );
